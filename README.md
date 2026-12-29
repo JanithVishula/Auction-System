@@ -10,7 +10,7 @@ A student project: a platform where anyone can run an auction, from a simple car
 You need [Node.js](https://nodejs.org) 22.18 or newer, [Docker Desktop](https://www.docker.com/products/docker-desktop/) and Git.
 
 1. Install the libraries: `npm install`
-2. Copy `.env.example` to `.env` and set your own `POSTGRES_PASSWORD`.
+2. Copy `.env.example` to `.env` and set your own `POSTGRES_PASSWORD` and `AUTH_SECRET`.
 3. Start Docker Desktop, then start PostgreSQL, Redis and the test inbox: `npm run services:up`
 4. Create the database tables: `npm run db:migrate`
 5. Start the platform: `npm run dev`
@@ -20,7 +20,7 @@ Press `Ctrl+C` to stop the platform and run `npm run services:down` to stop the 
 
 The database keeps the password from its first start. Changing `POSTGRES_PASSWORD` later does not change it.
 
-After pulling new changes, run `npm install` and `npm run db:migrate` again.
+After pulling new changes, run `npm install` and `npm run db:migrate` again, and copy any new settings from `.env.example` to `.env`.
 
 ## Commands
 

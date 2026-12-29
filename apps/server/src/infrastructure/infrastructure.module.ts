@@ -2,8 +2,9 @@ import { Global, Inject, Logger, Module, type OnApplicationShutdown } from '@nes
 import { Redis } from 'ioredis';
 import type pg from 'pg';
 import { loadConfig, type Config } from '../config.js';
+import { createDatabase } from './database.js';
 import { createPostgres } from './postgres.js';
-import { CONFIG, POSTGRES, REDIS } from './tokens.js';
+import { CONFIG, DATABASE, POSTGRES, REDIS } from './tokens.js';
 
 const logger = new Logger('Infrastructure');
 
@@ -32,9 +33,10 @@ function createRedis(config: Config): Redis {
   providers: [
     { provide: CONFIG, useFactory: () => loadConfig() },
     { provide: POSTGRES, useFactory: createPostgres, inject: [CONFIG] },
+    { provide: DATABASE, useFactory: createDatabase, inject: [POSTGRES] },
     { provide: REDIS, useFactory: createRedis, inject: [CONFIG] },
   ],
-  exports: [CONFIG, POSTGRES, REDIS],
+  exports: [CONFIG, DATABASE, POSTGRES, REDIS],
 })
 export class InfrastructureModule implements OnApplicationShutdown {
   constructor(

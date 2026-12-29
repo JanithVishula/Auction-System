@@ -4,6 +4,10 @@ const port = z.coerce.number().int().min(1).max(65535);
 
 const configSchema = z.object({
   API_PORT: port.default(3000),
+  /** Address of the website, as typed in the browser. */
+  WEB_URL: z.url().default('http://localhost:5173'),
+  /** Signs the sign-in cookies. */
+  AUTH_SECRET: z.string().min(32),
   POSTGRES_HOST: z.string().default('127.0.0.1'),
   POSTGRES_PORT: port.default(5433),
   POSTGRES_USER: z.string().min(1),
