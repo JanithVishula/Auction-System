@@ -1,0 +1,25 @@
+import { z } from 'zod';
+
+const port = z.coerce.number().int().min(1).max(65535);
+
+const configSchema = z.object({
+  API_PORT: port.default(3000),
+  POSTGRES_HOST: z.string().default('127.0.0.1'),
+  POSTGRES_PORT: port.default(5433),
+  POSTGRES_USER: z.string().min(1),
+  POSTGRES_PASSWORD: z.string().min(1),
+  POSTGRES_DB: z.string().min(1),
+  REDIS_HOST: z.string().default('127.0.0.1'),
+  REDIS_PORT: port.default(6379),
+});
+
+export type Config = z.infer<typeof configSchema>;
+
+/** Reads settings from the environment and stops with a clear message if any are wrong. */
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const result = configSchema.safeParse(env);
+  if (!result.success) {
+    throw new Error(`Invalid settings, check your .env file:\n${z.prettifyError(result.error)}`);
+  }
+  return result.data;
+}
