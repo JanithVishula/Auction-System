@@ -15,6 +15,9 @@ const configSchema = z.object({
   POSTGRES_DB: z.string().min(1),
   REDIS_HOST: z.string().default('127.0.0.1'),
   REDIS_PORT: port.default(6379),
+  SMTP_HOST: z.string().default('127.0.0.1'),
+  MAILPIT_SMTP_PORT: port.default(1025),
+  EMAIL_FROM: z.string().default('Auction Platform <no-reply@auction.example>'),
 });
 
 export type Config = z.infer<typeof configSchema>;

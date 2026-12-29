@@ -1,6 +1,11 @@
 import { Module } from '@nestjs/common';
+import { EmailWorker } from './email/email.worker.js';
 import { HealthModule } from './health/health.module.js';
 import { InfrastructureModule } from './infrastructure/infrastructure.module.js';
+import { OutboxRelayService } from './queue/outbox-relay.service.js';
 
-@Module({ imports: [InfrastructureModule, HealthModule] })
+@Module({
+  imports: [InfrastructureModule, HealthModule],
+  providers: [OutboxRelayService, EmailWorker],
+})
 export class WorkerModule {}

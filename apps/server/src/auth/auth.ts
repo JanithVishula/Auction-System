@@ -4,10 +4,14 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import type { Config } from '../config.js';
 import * as schema from '../database/schema.js';
+import { CONFIRM_EMAIL_HOURS, RESET_PASSWORD_HOURS } from '../email/email.js';
 import type { Database } from '../infrastructure/database.js';
+import { saveJob } from '../queue/outbox.js';
 
 const SIGN_UP = '/sign-up/email';
 const UPDATE_USER = '/update-user';
+
+const HOUR = 60 * 60;
 
 /** Better Auth calls the display name `name` in requests and replies. */
 function checkProfile(body: Record<string, unknown>, nameRequired: boolean) {
@@ -30,6 +34,8 @@ function checkProfile(body: Record<string, unknown>, nameRequired: boolean) {
 }
 
 export function createAuth(config: Config, database: Database) {
+  const websiteUrl = (path: string) => new URL(path, config.WEB_URL).href;
+
   return betterAuth({
     appName: 'Auction Platform',
     secret: config.AUTH_SECRET,
@@ -58,6 +64,27 @@ export function createAuth(config: Config, database: Database) {
       minPasswordLength: PASSWORD_MIN_LENGTH,
       maxPasswordLength: PASSWORD_MAX_LENGTH,
       revokeSessionsOnPasswordReset: true,
+      resetPasswordTokenExpiresIn: RESET_PASSWORD_HOURS * HOUR,
+      sendResetPassword: ({ user, token }) =>
+        saveJob(database, 'email', {
+          template: 'reset-password',
+          to: user.email,
+          url: websiteUrl(`/reset-password?token=${encodeURIComponent(token)}`),
+        }),
+      // Registering with a taken email looks normal, so tell its owner by email instead.
+      onExistingUserSignUp: ({ user }) =>
+        saveJob(database, 'email', {
+          template: 'already-registered',
+          to: user.email,
+          url: websiteUrl('/sign-in'),
+        }),
+    },
+
+    emailVerification: {
+      sendOnSignUp: true,
+      expiresIn: CONFIRM_EMAIL_HOURS * HOUR,
+      sendVerificationEmail: ({ user, url }) =>
+        saveJob(database, 'email', { template: 'confirm-email', to: user.email, url }),
     },
 
     user: {
