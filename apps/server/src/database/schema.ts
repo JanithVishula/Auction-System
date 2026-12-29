@@ -1,0 +1,120 @@
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  check,
+  index,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
+// Every table is defined here. After changing this file, run `npm run db:generate`
+// to create a migration, then `npm run db:migrate` to apply it.
+
+const time = (name: string) => timestamp(name, { withTimezone: true });
+
+// uuidv7 IDs start with the time, so new rows stay close together in the index.
+const id = () =>
+  uuid('id')
+    .primaryKey()
+    .default(sql`uuidv7()`);
+
+const createdAt = () => time('created_at').notNull().defaultNow();
+const updatedAt = () => time('updated_at').notNull().defaultNow();
+
+export const userRole = pgEnum('user_role', ['user', 'admin']);
+
+export const users = pgTable(
+  'users',
+  {
+    id: id(),
+    email: text('email').notNull().unique(),
+    emailVerified: boolean('email_verified').notNull().default(false),
+    displayName: text('display_name').notNull(),
+    image: text('image'),
+    role: userRole('role').notNull().default('user'),
+    suspendedAt: time('suspended_at'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  // Stops Ann@example.com and ann@example.com from becoming two accounts.
+  (table) => [check('users_email_lowercase', sql`${table.email} = lower(${table.email})`)],
+);
+
+// The next three tables belong to Better Auth, which decides their columns.
+
+/** One row per signed-in browser. Deleting the row signs that browser out. */
+export const sessions = pgTable(
+  'sessions',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    token: text('token').notNull().unique(),
+    expiresAt: time('expires_at').notNull(),
+    ipAddress: text('ip_address'),
+    userAgent: text('user_agent'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [index('sessions_user_id_index').on(table.userId)],
+);
+
+/** How a user signs in: a hashed password now, possibly Google later. */
+export const accounts = pgTable(
+  'accounts',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    accountId: text('account_id').notNull(),
+    providerId: text('provider_id').notNull(),
+    password: text('password'),
+    accessToken: text('access_token'),
+    refreshToken: text('refresh_token'),
+    idToken: text('id_token'),
+    accessTokenExpiresAt: time('access_token_expires_at'),
+    refreshTokenExpiresAt: time('refresh_token_expires_at'),
+    scope: text('scope'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [index('accounts_user_id_index').on(table.userId)],
+);
+
+/** Short-lived codes, such as those in password reset links. */
+export const verifications = pgTable(
+  'verifications',
+  {
+    id: id(),
+    identifier: text('identifier').notNull(),
+    value: text('value').notNull(),
+    expiresAt: time('expires_at').notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [index('verifications_identifier_index').on(table.identifier)],
+);
+
+/** Jobs saved with the change that caused them, waiting to be copied to Redis. */
+export const outboxEvents = pgTable(
+  'outbox_events',
+  {
+    id: id(),
+    type: text('type').notNull(),
+    data: jsonb('data').notNull(),
+    createdAt: createdAt(),
+    sentAt: time('sent_at'),
+  },
+  // Covers unsent rows only, so it stays small as sent rows build up.
+  (table) => [
+    index('outbox_events_unsent_index')
+      .on(table.createdAt)
+      .where(sql`${table.sentAt} is null`),
+  ],
+);

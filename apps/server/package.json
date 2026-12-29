@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node --enable-source-maps --env-file=../../.env dist/migrate.js",
     "dev:api": "node --watch --enable-source-maps --env-file=../../.env dist/api.js",
     "dev:worker": "node --watch --enable-source-maps --env-file=../../.env dist/worker.js"
   },
@@ -13,6 +15,7 @@
     "@nestjs/common": "^12.8.0",
     "@nestjs/core": "^12.8.0",
     "@nestjs/platform-express": "^12.8.0",
+    "drizzle-orm": "^0.45.4",
     "ioredis": "^6.2.0",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
@@ -22,6 +25,7 @@
   "devDependencies": {
     "@types/express": "^5.0.0",
     "@types/node": "^22.20.8",
-    "@types/pg": "^8.23.1"
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11"
   }
 }

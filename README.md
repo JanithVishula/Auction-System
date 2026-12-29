@@ -12,22 +12,27 @@ You need [Node.js](https://nodejs.org) 22.18 or newer, [Docker Desktop](https://
 1. Install the libraries: `npm install`
 2. Copy `.env.example` to `.env` and set your own `POSTGRES_PASSWORD`.
 3. Start Docker Desktop, then start PostgreSQL, Redis and the test inbox: `npm run services:up`
-4. Start the platform: `npm run dev`
-5. Open <http://localhost:5173>. API, PostgreSQL and Redis should all show "up".
+4. Create the database tables: `npm run db:migrate`
+5. Start the platform: `npm run dev`
+6. Open <http://localhost:5173>. API, PostgreSQL and Redis should all show "up".
 
 Press `Ctrl+C` to stop the platform and run `npm run services:down` to stop the services. Your data is kept.
 
 The database keeps the password from its first start. Changing `POSTGRES_PASSWORD` later does not change it.
 
+After pulling new changes, run `npm install` and `npm run db:migrate` again.
+
 ## Commands
 
-| Command          | What it does                                           |
-| ---------------- | ------------------------------------------------------ |
-| `npm run dev`    | Run the API, worker and website, and reload on changes |
-| `npm run check`  | Check formatting, types and code, then run the tests   |
-| `npm run format` | Fix the formatting                                     |
-| `npm run test`   | Run the tests only                                     |
-| `npm run build`  | Build everything                                       |
+| Command               | What it does                                                           |
+| --------------------- | ---------------------------------------------------------------------- |
+| `npm run dev`         | Run the API, worker and website, and reload on changes                 |
+| `npm run check`       | Check formatting, types and code, then run the tests                   |
+| `npm run format`      | Fix the formatting                                                     |
+| `npm run test`        | Run the tests only                                                     |
+| `npm run build`       | Build everything                                                       |
+| `npm run db:generate` | Create a migration after changing `apps/server/src/database/schema.ts` |
+| `npm run db:migrate`  | Apply new migrations to the database                                   |
 
 ## Addresses
 

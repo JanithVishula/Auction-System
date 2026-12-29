@@ -3,3 +3,4 @@ build/
 coverage/
 package-lock.json
 docs/
+apps/server/migrations/

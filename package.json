@@ -13,6 +13,8 @@
     "services:up": "docker compose up -d --wait",
     "services:down": "docker compose down",
     "dev": "tsc -b && concurrently -k -n types,api,worker,web \"tsc -b -w --preserveWatchOutput\" \"npm run dev:api -w @auction/server\" \"npm run dev:worker -w @auction/server\" \"npm run dev -w @auction/web\"",
+    "db:generate": "npm run db:generate -w @auction/server",
+    "db:migrate": "tsc -b && npm run db:migrate -w @auction/server",
     "build": "tsc -b && npm run build -w @auction/web",
     "typecheck": "tsc -b",
     "test": "vitest run",
