@@ -112,7 +112,6 @@ packages/
   engine/        Rule blocks, bid evaluation, winner selection (no I/O)
   contracts/     Zod schemas and types shared by server and website
 docs/            Requirements and design
-archive/         The original prototype
 docker-compose.yml   PostgreSQL, Redis and Mailpit
 ```
 
@@ -555,7 +554,7 @@ Engine and server tests run on every push. The load test runs before each releas
 | 9. Rule builder screens | Forms, summary, checks, practice auctions | Scenario 6.2 can be set up without code. **R2 complete** |
 | 10. Multi-agent system | Rule Builder with tools, then Rule Tester | Scenario 6.3 passes and NFR-AI-01 is measured. **R3 complete** |
 
-Before step 1, the current `backend` and `frontend` folders move to `archive`.
+The original prototype was removed before step 1. It remains in the Git history, in the first commit.
 
 ## 13. Where each requirement is covered
 
