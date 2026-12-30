@@ -1,6 +1,7 @@
 import { HttpStatus, type PipeTransform } from '@nestjs/common';
 import { z } from 'zod';
 import { ApiError } from './api-error.js';
+import { toProblems } from './problems.js';
 
 /** Checks a request body and lists every problem with its path, such as "rules.format.startPrice". */
 export class BodyPipe<Output> implements PipeTransform<unknown, Output> {
@@ -9,12 +10,8 @@ export class BodyPipe<Output> implements PipeTransform<unknown, Output> {
   transform(body: unknown): Output {
     const result = this.schema.safeParse(body);
     if (result.success) return result.data;
-    const problems = result.error.issues.map(({ path, message }) => ({
-      path: path.join('.'),
-      message,
-    }));
     throw new ApiError(HttpStatus.BAD_REQUEST, 'INVALID_INPUT', 'Some fields are not valid', {
-      problems,
+      problems: toProblems(result.error),
     });
   }
 }

@@ -159,7 +159,7 @@ Better Auth manages its own session, credential and verification tables.
 | Table | Key columns | Notes |
 |---|---|---|
 | `users` | email, display_name, role, suspended_at | `role` is `user` or `admin` |
-| `auctions` | organiser_id, status, access, link_token, start_at, end_at, rules (JSON), next_bid_seq, version, tie_seed | `rules` includes the currency. It may be incomplete in a draft and is locked at opening; `audit_events` records changes after publishing. `version` increases with every visible change |
+| `auctions` | organiser_id, status, access, link_token, start_at, end_at, rules (JSON), cancel_reason, next_bid_seq, version, tie_seed | `rules` includes the currency. It may be incomplete in a draft and is locked at opening; `audit_events` records changes after publishing. `version` increases with every visible change |
 | `items` | auction_id, title, description, details (JSON), quantity, current_price, leading_bid_id | The last two are stored for speed and can be recalculated from `bids` |
 | `item_images` | item_id, file_name, position | |
 | `invitations` | auction_id, email, token_hash, field_values, status | Token is stored only as a hash |
@@ -415,7 +415,7 @@ All paths start with `/api`. Request and response types live in `packages/contra
 | `PATCH /auctions/:id` | Edit a draft or scheduled auction | Organiser |
 | `POST /auctions/:id/items` | Add an item | Organiser |
 | `POST /items/:id/images` | Upload a photo | Organiser |
-| `GET /auctions/:id/check` | List problems and the rule summary | Organiser |
+| `GET /auctions/:id/check` | List what must be fixed before publishing; the rule summary is added in R2 | Organiser |
 | `POST /auctions/:id/publish` | Publish | Organiser |
 | `POST /auctions/:id/cancel` | Cancel with a reason | Organiser, administrator |
 | `POST /auctions/:id/invitations` | Invite by email | Organiser |

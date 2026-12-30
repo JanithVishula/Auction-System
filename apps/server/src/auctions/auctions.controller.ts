@@ -1,6 +1,9 @@
 import {
+  cancelAuctionSchema,
   createAuctionSchema,
   updateAuctionSchema,
+  type AuctionCheck,
+  type CancelAuction,
   type CreateAuction,
   type OwnAuction,
   type OwnAuctionSummary,
@@ -10,6 +13,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   HttpStatus,
   Inject,
   Param,
@@ -50,6 +54,27 @@ export class AuctionsController {
     @Body(new BodyPipe(updateAuctionSchema)) body: UpdateAuction,
   ): Promise<OwnAuction> {
     return this.auctions.update(user.id, id, body);
+  }
+
+  @Get('auctions/:id/check')
+  check(@CurrentUser() user: User, @Param('id', new IdPipe()) id: string): Promise<AuctionCheck> {
+    return this.auctions.check(user.id, id);
+  }
+
+  @Post('auctions/:id/publish')
+  @HttpCode(HttpStatus.OK)
+  publish(@CurrentUser() user: User, @Param('id', new IdPipe()) id: string): Promise<OwnAuction> {
+    return this.auctions.publish(user.id, id);
+  }
+
+  @Post('auctions/:id/cancel')
+  @HttpCode(HttpStatus.OK)
+  cancel(
+    @CurrentUser() user: User,
+    @Param('id', new IdPipe()) id: string,
+    @Body(new BodyPipe(cancelAuctionSchema)) body: CancelAuction,
+  ): Promise<OwnAuction> {
+    return this.auctions.cancel(user.id, id, body);
   }
 
   @Get('me/auctions')
