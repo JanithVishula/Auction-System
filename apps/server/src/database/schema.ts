@@ -1,3 +1,5 @@
+import type { ItemDetail } from '@auction/contracts';
+import type { DraftRuleSet } from '@auction/engine';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -99,6 +101,52 @@ export const verifications = pgTable(
     updatedAt: updatedAt(),
   },
   (table) => [index('verifications_identifier_index').on(table.identifier)],
+);
+
+export const auctionStatus = pgEnum('auction_status', [
+  'draft',
+  'scheduled',
+  'open',
+  'closed',
+  'completed',
+  'cancelled',
+]);
+
+export const auctions = pgTable(
+  'auctions',
+  {
+    id: id(),
+    organiserId: uuid('organiser_id')
+      .notNull()
+      .references(() => users.id),
+    status: auctionStatus('status').notNull().default('draft'),
+    /** Empty means that bidding starts as soon as the auction is published. */
+    startAt: time('start_at'),
+    endAt: time('end_at'),
+    /** May be incomplete while the auction is a draft. */
+    rules: jsonb('rules').$type<DraftRuleSet>().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [index('auctions_organiser_id_index').on(table.organiserId)],
+);
+
+/** What people bid on. For now, every auction has exactly one item. */
+export const items = pgTable(
+  'items',
+  {
+    id: id(),
+    auctionId: uuid('auction_id')
+      .notNull()
+      .references(() => auctions.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    description: text('description').notNull().default(''),
+    details: jsonb('details')
+      .$type<ItemDetail[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+  },
+  (table) => [index('items_auction_id_index').on(table.auctionId)],
 );
 
 /** Jobs saved with the change that caused them, waiting to be copied to Redis. */

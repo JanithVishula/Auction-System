@@ -8,6 +8,13 @@
       "when": 1798561413021,
       "tag": "0000_accounts_and_outbox",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798613717088,
+      "tag": "0001_auctions_and_items",
+      "breakpoints": true
     }
   ]
 }
