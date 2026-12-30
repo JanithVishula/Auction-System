@@ -1,9 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
-import { deleteEmailsTo, emailsTo } from '../apps/server/src/testing/mailpit.js';
+import { expect, test } from '@playwright/test';
+import { deleteEmailsTo } from '../apps/server/src/testing/mailpit.js';
+import { checkPage, heading, linkFrom, main, register, signIn } from './helpers.js';
 
-const PASSWORD = 'correct horse';
 let email: string;
 
 test.beforeEach(() => {
@@ -11,60 +10,19 @@ test.beforeEach(() => {
 });
 test.afterEach(() => deleteEmailsTo(email));
 
-const main = (page: Page) => page.getByRole('main');
-const heading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
-
-/** Checks accessibility (NFR-USA-03) and that the page fits a small phone (NFR-USA-02). */
-async function checkPage(page: Page) {
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  expect(violations).toEqual([]);
-
-  const size = page.viewportSize();
-  await page.setViewportSize({ width: 360, height: 740 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  if (size) await page.setViewportSize(size);
-}
-
-async function register(page: Page, name = 'Ann Perera') {
-  await page.goto('/register');
-  await page.getByLabel('Display name').fill(name);
-  await page.getByLabel('Email address').fill(email);
-  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await main(page).getByRole('button', { name: 'Register' }).click();
-  await expect(heading(page, 'Check your email')).toBeFocused();
-}
-
-async function signIn(page: Page, password = PASSWORD) {
-  await page.getByLabel('Email address').fill(email);
-  await page.getByLabel('Password', { exact: true }).fill(password);
-  await main(page).getByRole('button', { name: 'Sign in' }).click();
-}
-
-async function linkFrom(subject: string): Promise<string> {
-  let link: string | undefined;
-  await expect(async () => {
-    const found = (await emailsTo(email)).find((message) => message.subject === subject);
-    link = found?.text.match(/http\S+/)?.[0];
-    expect(link).toBeDefined();
-  }).toPass({ timeout: 15_000 });
-  return link as string;
-}
-
 test('register, confirm the address, change the name and sign out', async ({ page }) => {
-  await register(page);
+  await register(page, email);
   await checkPage(page);
 
   await page.goto('/account');
   await expect(heading(page, 'Sign in')).toBeVisible();
   await checkPage(page);
-  await signIn(page);
+  await signIn(page, email);
   await expect(heading(page, 'Your account')).toBeVisible();
   await expect(page.getByText('Not confirmed yet.')).toBeVisible();
   await checkPage(page);
 
-  const link = await linkFrom('Confirm your email address');
+  const link = await linkFrom(email, 'Confirm your email address');
   await page.goto(link.replace(/token=[^&]+/, 'token=wrong'));
   await expect(heading(page, 'This link no longer works')).toBeVisible();
   await page.goto(link);
@@ -85,9 +43,9 @@ test('register, confirm the address, change the name and sign out', async ({ pag
 });
 
 test('reset a forgotten password', async ({ page }) => {
-  await register(page);
+  await register(page, email);
   await page.goto('/sign-in');
-  await signIn(page, 'wrong password');
+  await signIn(page, email, 'wrong password');
   await expect(page.getByText('do not match an account')).toBeVisible();
 
   await page.getByRole('link', { name: 'Forgot your password?' }).click();
@@ -96,7 +54,7 @@ test('reset a forgotten password', async ({ page }) => {
   await main(page).getByRole('button', { name: 'Send the link' }).click();
   await expect(heading(page, 'Check your email')).toBeFocused();
 
-  const link = await linkFrom('Reset your password');
+  const link = await linkFrom(email, 'Reset your password');
   await page.goto(link);
   await checkPage(page);
   const choosePassword = async (password: string) => {
@@ -111,7 +69,7 @@ test('reset a forgotten password', async ({ page }) => {
   await expect(page.getByText('expired or was already used')).toBeVisible();
 
   await page.goto('/sign-in');
-  await signIn(page, 'brand new pass');
+  await signIn(page, email, 'brand new pass');
   await expect(heading(page, 'Your account')).toBeVisible();
 });
 
@@ -129,11 +87,11 @@ test('explains mistakes, limits and a missing server', async ({ page }) => {
   await page.route('**/api/auth/sign-in/email', (route) =>
     route.fulfill({ status: 429, json: { code: 'TOO_MANY_REQUESTS', message } }),
   );
-  await signIn(page);
+  await signIn(page, email);
   await expect(page.getByText(message)).toBeVisible();
 
   await page.unroute('**/api/auth/sign-in/email');
   await page.route('**/api/auth/**', (route) => route.abort());
-  await signIn(page);
+  await signIn(page, email);
   await expect(page.getByText('The server did not answer properly')).toBeVisible();
 });
