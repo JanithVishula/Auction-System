@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Paddle } from '../components/Paddle.js';
 import { formatMoney } from '../money.js';
 import { formatSeconds, formatTime } from '../time.js';
+import { Gallery } from './Gallery.js';
 
 function Fact({ name, children }: { name: string; children: ReactNode }) {
   return (
@@ -47,6 +48,8 @@ export function AuctionView({ auction }: { auction: PublicAuction }) {
           )}
           <p className="text-ink-soft wrap-anywhere">Run by {auction.organiserName}</p>
         </div>
+
+        <Gallery photos={auction.photos} title={auction.title} />
 
         {auction.description && (
           <p className="wrap-anywhere whitespace-pre-line">{auction.description}</p>

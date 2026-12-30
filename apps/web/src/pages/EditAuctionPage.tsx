@@ -4,6 +4,7 @@ import { useData } from '../api.js';
 import { AuctionForm } from '../auctions/AuctionForm.js';
 import { AuctionView } from '../auctions/AuctionView.js';
 import { CancelForm } from '../auctions/CancelForm.js';
+import { PhotosEditor } from '../auctions/PhotosEditor.js';
 import { useUser } from '../auth.js';
 import { Loading } from '../components/access.js';
 import { TextLink } from '../components/controls.js';
@@ -44,6 +45,7 @@ export function EditAuctionPage() {
       {canEdit ? (
         <>
           {!isDraft && <p>You can change this auction until bidding opens.</p>}
+          <PhotosEditor auction={auction} onSaved={replace} />
           <AuctionForm auction={auction} onSaved={replace} />
         </>
       ) : (

@@ -1,4 +1,4 @@
-import { auctionPageSchema, PHASE_FILTERS, type AuctionPage } from '@auction/contracts';
+import { auctionPageSchema, photoUrl, PHASE_FILTERS, type AuctionPage } from '@auction/contracts';
 import type { SubmitEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useData } from '../api.js';
@@ -81,18 +81,28 @@ export function BrowsePage() {
           {result.data.auctions.map((auction) => (
             <li
               key={auction.id}
-              className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-1 py-5"
+              className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 py-5"
             >
-              <div className="min-w-0">
-                <h2 className="text-xl font-bold wrap-anywhere">
-                  <Link
-                    to={`/auctions/${auction.id}`}
-                    className="underline-offset-4 hover:underline"
-                  >
-                    {auction.title}
-                  </Link>
-                </h2>
-                <p className="text-ink-soft">{when(auction)}</p>
+              <div className="flex min-w-0 items-center gap-4 sm:gap-6">
+                {auction.photo && (
+                  <img
+                    src={photoUrl(auction.photo, 'small')}
+                    alt=""
+                    loading="lazy"
+                    className="h-20 w-24 shrink-0 rounded-lg bg-wash object-cover sm:h-24 sm:w-32"
+                  />
+                )}
+                <div className="min-w-0">
+                  <h2 className="text-xl font-bold wrap-anywhere">
+                    <Link
+                      to={`/auctions/${auction.id}`}
+                      className="underline-offset-4 hover:underline"
+                    >
+                      {auction.title}
+                    </Link>
+                  </h2>
+                  <p className="text-ink-soft">{when(auction)}</p>
+                </div>
               </div>
               <p>
                 <span className="text-ink-soft">Start price </span>

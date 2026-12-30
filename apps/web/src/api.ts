@@ -20,26 +20,30 @@ const failureSchema = z.object({
 
 const NO_ANSWER = 'The server did not answer properly. Try again in a moment.';
 
-/** Sends a request to our API and checks the shape of the answer. Never throws. */
+/**
+ * Sends a request to our API, as JSON or as a form with files,
+ * and checks the shape of the answer. Never throws.
+ */
 export async function request<Data>(
   schema: z.ZodType<Data>,
   path: string,
   { method = 'GET', body, signal }: { method?: string; body?: unknown; signal?: AbortSignal } = {},
 ): Promise<Result<Data>> {
+  const isForm = body instanceof FormData;
   let status = 0;
   try {
     const response = await fetch(`/api${path}`, {
       method,
       signal,
-      headers: body === undefined ? undefined : { 'content-type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined || isForm ? undefined : { 'content-type': 'application/json' },
+      body: isForm ? body : body === undefined ? undefined : JSON.stringify(body),
     });
     status = response.status;
     const answer: unknown = await response.json();
     if (response.ok) return { ok: true, data: schema.parse(answer) };
 
     const { message, data } = failureSchema.parse(answer);
-    return { ok: false, status, message: `${message}.`, problems: data.problems };
+    return { ok: false, status, message: message.replace(/\.?$/, '.'), problems: data.problems };
   } catch {
     return { ok: false, status, message: NO_ANSWER, problems: [] };
   }
