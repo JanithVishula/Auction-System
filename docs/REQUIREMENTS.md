@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Version** | 0.4 (draft for review) |
-| **Date** | 2026-12-29 |
+| **Version** | 0.5 (draft for review) |
+| **Date** | 2026-12-30 |
 | **Next document** | [Design Document](DESIGN.md), which refers to the requirement IDs below |
 
 ## 1. Introduction
@@ -51,6 +51,7 @@ Two examples guide the requirements:
 | Open bidding | Participants can see the current highest bid |
 | Sealed bidding | Bid amounts stay hidden until the auction closes |
 | Reserve price | The lowest price at which the organiser will sell |
+| Buy now price | A price at which a participant can win an English auction immediately |
 
 ## 2. Users and roles
 
@@ -147,6 +148,7 @@ Organiser and participant are roles **within an auction**, so one user can organ
 | FR-BID-10 | In an English auction, a bid in the final 2 minutes moves the end time to 2 minutes after that bid. The organiser can change this period or turn it off. | Must | R1 |
 | FR-BID-11 | Participants cannot edit or withdraw an accepted bid unless the auction's rules allow it. | Must | R1 |
 | FR-BID-12 | A participant can set a maximum amount, and the system bids for them by the minimum increase needed, up to that amount. | Could | R2 |
+| FR-BID-13 | An organiser can set an optional "buy now" price in an English auction. A bid of exactly that price wins and ends the auction immediately. Higher bids are refused. If a full minimum increase would pass the "buy now" price, that price becomes the minimum bid. | Should | R1 |
 
 ### 4.6 Custom rules
 

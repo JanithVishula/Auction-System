@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 0.2 (draft for review) |
-| **Date** | 2026-12-29 |
-| **Based on** | [Requirements Specification](REQUIREMENTS.md), version 0.4 |
+| **Version** | 0.3 (draft for review) |
+| **Date** | 2026-12-30 |
+| **Based on** | [Requirements Specification](REQUIREMENTS.md), version 0.5 |
 | **Setting** | Student project, run on a developer's computer. Hosting is deferred |
 
 ## 1. Overview
@@ -210,7 +210,7 @@ Every rule set fills a fixed group of slots. This prevents meaningless combinati
 | Slot | How many | R1 | R2 |
 |---|---|---|---|
 | Currency | One | Money | Points |
-| Format | One | English | Sealed; optionally Dutch and reverse |
+| Format | One | English, optional "buy now" price | Sealed; optionally Dutch and reverse |
 | Limits | Any number | None | Bid range, points budget, items per participant |
 | Timing | Any number | Extend on late bid | |
 | Winner selection | One | Highest bid, optional reserve | Several winners, win limit, manual approval |
@@ -226,7 +226,7 @@ Example rule set for the car sale:
 {
   "schemaVersion": 1,
   "currency": { "type": "money", "code": "USD" },
-  "format": { "type": "english", "version": 1, "startPrice": 500000, "minIncrease": 10000 },
+  "format": { "type": "english", "version": 1, "startPrice": 500000, "minIncrease": 10000, "buyNowPrice": null },
   "limits": [],
   "timing": [{ "type": "extend-on-late-bid", "version": 1, "windowSeconds": 120 }],
   "winners": { "type": "highest-bid", "version": 1, "reserve": null },
@@ -257,7 +257,7 @@ interface RuleBlock<Settings> {
 
 **Fixed checks** are part of the engine and cannot be configured: the auction is open, the bidder is an active participant, and the bidder is not the organiser (FR-BID-04).
 
-**Evaluation order:** fixed checks, format, limits, conditions, then timing. The first rejection is returned with its code and data. If several rules extend the end time, the latest time wins.
+**Evaluation order:** fixed checks, format, limits, conditions, then timing. The first rejection is returned with its code and data. If several rules extend the end time, the latest time wins. A "buy now" bid ends the auction at once, so the timing rules are skipped (FR-BID-13).
 
 ### 4.4 Conditions (R2)
 
