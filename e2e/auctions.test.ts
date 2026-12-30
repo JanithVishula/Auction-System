@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
+import sharp from 'sharp';
 import { deleteEmailsTo } from '../apps/server/src/testing/mailpit.js';
 import { checkPage, heading, linkFrom, main, register, signIn } from './helpers.js';
 
@@ -37,6 +38,11 @@ function inDays(days: number): string {
   return time.toISOString().slice(0, 16);
 }
 
+async function photo(name: string, background: string) {
+  const picture = sharp({ create: { width: 2000, height: 1500, channels: 3, background } });
+  return { name, mimeType: 'image/jpeg', buffer: await picture.jpeg().toBuffer() };
+}
+
 async function fillRequired(page: Page) {
   await page.getByLabel('Start price').fill('5,000');
   await page.getByLabel('Minimum increase').fill('100');
@@ -72,6 +78,23 @@ test('create, publish, find and cancel an auction', async ({ page, browser }) =>
   await button(page, 'Save draft').click();
   await expect(page.getByText('Saved')).toBeVisible();
 
+  // Photos are saved at once, without losing what is typed in the form.
+  await page.getByLabel('Description').fill('One owner.\nServiced every year. Blue.');
+  await page
+    .getByLabel('Add photos')
+    .setInputFiles([
+      await photo('front.jpg', '#1f4e79'),
+      { name: 'notes.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('not a photo') },
+      await photo('side.jpg', '#8a9a5b'),
+    ]);
+  await expect(page.getByText('Added 2 photos')).toBeVisible();
+  await expect(page.getByText('notes.jpg: This file is not a JPEG')).toBeVisible();
+  await page.getByRole('button', { name: 'Make main photo: photo 2' }).click();
+  await expect(page.getByText('Main photo changed')).toBeVisible();
+  await expect(page.getByLabel('Description')).toHaveValue(/Blue/);
+  await page.getByLabel('Description').fill('One owner.\nServiced every year.');
+  await checkPage(page);
+
   // Everything is still there after a reload.
   await page.reload();
   await expect(page.getByLabel('Description')).toHaveValue('One owner.\nServiced every year.');
@@ -93,6 +116,10 @@ test('create, publish, find and cancel an auction', async ({ page, browser }) =>
   await visitor.getByRole('link', { name: title }).click();
   await expect(heading(visitor, title)).toBeFocused();
   await expect(visitor.getByText('$8,000.00')).toBeVisible();
+  const large = visitor.getByRole('img', { name: `${title}, photo 1 of 2` });
+  await expect(large).toHaveJSProperty('naturalWidth', 1600);
+  await visitor.getByRole('button', { name: 'Show photo 2' }).click();
+  await expect(visitor.getByRole('img', { name: `${title}, photo 2 of 2` })).toBeVisible();
   await expect(visitor.getByText('There is a secret reserve price.')).toBeVisible();
   expect(await visitor.content()).not.toContain('6,543');
   await checkPage(visitor);

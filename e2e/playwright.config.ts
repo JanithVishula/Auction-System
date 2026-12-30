@@ -1,3 +1,5 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from '@playwright/test';
 
@@ -12,6 +14,7 @@ const env = {
   REDIS_DB: '2',
   API_PORT,
   WEB_URL,
+  UPLOADS_DIR: join(tmpdir(), 'auction-browser-test-photos'),
 };
 const node = 'node --enable-source-maps --env-file=.env';
 const cwd = fileURLToPath(new URL('..', import.meta.url));
