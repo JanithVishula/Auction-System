@@ -6,7 +6,10 @@ import type { Config } from '../config.js';
 import * as schema from '../database/schema.js';
 import { CONFIRM_EMAIL_HOURS, RESET_PASSWORD_HOURS } from '../email/email.js';
 import type { Database } from '../infrastructure/database.js';
+import type { RateLimiter } from '../infrastructure/rate-limiter.js';
 import { saveJob } from '../queue/outbox.js';
+import { ADDRESS_HEADER } from './handler.js';
+import { checkLimits } from './limits.js';
 
 const SIGN_UP = '/sign-up/email';
 const UPDATE_USER = '/update-user';
@@ -33,7 +36,7 @@ function checkProfile(body: Record<string, unknown>, nameRequired: boolean) {
   return { ...body, name: name.data };
 }
 
-export function createAuth(config: Config, database: Database) {
+export function createAuth(config: Config, database: Database, limiter: RateLimiter) {
   const websiteUrl = (path: string) => new URL(path, config.WEB_URL).href;
 
   return betterAuth({
@@ -54,8 +57,15 @@ export function createAuth(config: Config, database: Database) {
         verification: schema.verifications,
       },
     }),
-    // Lets PostgreSQL create the IDs.
-    advanced: { database: { generateId: 'uuid' } },
+    advanced: {
+      // Lets PostgreSQL create the IDs.
+      database: { generateId: 'uuid' },
+      ipAddress: { ipAddressHeaders: [ADDRESS_HEADER] },
+      // Better Auth skips this check in tests unless told not to.
+      disableOriginCheck: false,
+    },
+    // Our own limits (limits.ts) also count by email address.
+    rateLimit: { enabled: false },
 
     emailAndPassword: {
       enabled: true,
@@ -98,13 +108,13 @@ export function createAuth(config: Config, database: Database) {
 
     hooks: {
       // Runs before the email is looked up, so errors don't reveal who has an account.
-      before: createAuthMiddleware((ctx): Promise<unknown> => {
-        if (ctx.path !== SIGN_UP && ctx.path !== UPDATE_USER) return Promise.resolve();
-        const body = checkProfile(
-          (ctx.body ?? {}) as Record<string, unknown>,
-          ctx.path === SIGN_UP,
-        );
-        return Promise.resolve({ context: { body } });
+      before: createAuthMiddleware(async (ctx): Promise<unknown> => {
+        const input = (ctx.body ?? {}) as Record<string, unknown>;
+        const address = ctx.headers?.get(ADDRESS_HEADER) ?? 'unknown';
+        await checkLimits(limiter, ctx.path, address, input.email);
+
+        if (ctx.path !== SIGN_UP && ctx.path !== UPDATE_USER) return undefined;
+        return { context: { body: checkProfile(input, ctx.path === SIGN_UP) } };
       }),
       // The default reply differs slightly when the email is already registered.
       after: createAuthMiddleware((ctx): Promise<unknown> => {

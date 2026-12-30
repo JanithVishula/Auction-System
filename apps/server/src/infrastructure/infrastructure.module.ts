@@ -4,6 +4,7 @@ import type pg from 'pg';
 import { loadConfig, type Config } from '../config.js';
 import { createDatabase } from './database.js';
 import { createPostgres } from './postgres.js';
+import { RateLimiter } from './rate-limiter.js';
 import { CONFIG, DATABASE, POSTGRES, REDIS } from './tokens.js';
 
 const logger = new Logger('Infrastructure');
@@ -12,6 +13,7 @@ function createRedis(config: Config): Redis {
   const redis = new Redis({
     host: config.REDIS_HOST,
     port: config.REDIS_PORT,
+    db: config.REDIS_DB,
     maxRetriesPerRequest: 1,
     commandTimeout: 2000,
   });
@@ -35,8 +37,9 @@ function createRedis(config: Config): Redis {
     { provide: POSTGRES, useFactory: createPostgres, inject: [CONFIG] },
     { provide: DATABASE, useFactory: createDatabase, inject: [POSTGRES] },
     { provide: REDIS, useFactory: createRedis, inject: [CONFIG] },
+    RateLimiter,
   ],
-  exports: [CONFIG, DATABASE, POSTGRES, REDIS],
+  exports: [CONFIG, DATABASE, POSTGRES, REDIS, RateLimiter],
 })
 export class InfrastructureModule implements OnApplicationShutdown {
   constructor(

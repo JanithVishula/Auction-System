@@ -11,7 +11,7 @@ export interface QueueData {
 export type QueueName = keyof QueueData;
 
 export function queueConnection(config: Config): QueueOptions['connection'] {
-  return { host: config.REDIS_HOST, port: config.REDIS_PORT };
+  return { host: config.REDIS_HOST, port: config.REDIS_PORT, db: config.REDIS_DB };
 }
 
 /**
