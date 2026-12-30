@@ -1,1 +1,40 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/archivo/wdth.css';
+
+@theme {
+  --font-sans: 'Archivo Variable', system-ui, sans-serif;
+
+  --color-ink: #2a1636; /* text and buttons */
+  --color-ink-soft: #5f4d6b; /* secondary text */
+  --color-edge: #85758f; /* borders of things you can use */
+  --color-rule: #ddd6e1; /* lines that only separate */
+  --color-wash: #f5f2f7; /* quiet panels */
+  --color-paddle: #ffb71b; /* the paddle, and nothing else */
+  --color-paddle-shade: #d98f00;
+  --color-problem: #a81e2d;
+}
+
+@layer base {
+  body {
+    @apply bg-white text-ink antialiased;
+  }
+
+  h1 {
+    font-stretch: 115%;
+    @apply text-3xl font-bold tracking-tight text-balance;
+  }
+
+  /* Headings take focus when the page changes, for screen readers. They are not controls. */
+  h1:focus {
+    outline: none;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
