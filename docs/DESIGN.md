@@ -109,8 +109,8 @@ apps/
   server/        NestJS code for the API and the worker
   web/           React website
 packages/
-  engine/        Rule blocks, bid evaluation, winner selection (no I/O)
-  contracts/     Zod schemas and types shared by server and website
+  engine/        Rule blocks, bid evaluation, winner selection (no I/O). Uses no other package
+  contracts/     Zod schemas and types shared by server and website. Builds on engine
 docs/            Requirements and design
 docker-compose.yml   PostgreSQL, Redis and Mailpit
 ```
@@ -141,7 +141,6 @@ The repository uses npm workspaces. `packages/engine` must not import from `apps
 erDiagram
     USERS ||--o{ AUCTIONS : organises
     USERS ||--o{ PARTICIPANTS : "takes part as"
-    AUCTIONS ||--|{ RULE_SETS : "has versions of"
     AUCTIONS ||--o{ ITEMS : contains
     AUCTIONS ||--o{ INVITATIONS : sends
     AUCTIONS ||--o{ PARTICIPANTS : has
@@ -160,9 +159,8 @@ Better Auth manages its own session, credential and verification tables.
 | Table | Key columns | Notes |
 |---|---|---|
 | `users` | email, display_name, role, suspended_at | `role` is `user` or `admin` |
-| `auctions` | organiser_id, title, state, access, link_token, currency, start_at, end_at, active_rule_set_id, next_bid_seq, version, tie_seed | `version` increases with every visible change |
-| `rule_sets` | auction_id, number, config (JSON), locked_at | Editing a scheduled auction adds a new row; the active one is locked at opening |
-| `items` | auction_id, title, description, attributes (JSON), quantity, current_price, leading_bid_id | The last two are stored for speed and can be recalculated from `bids` |
+| `auctions` | organiser_id, status, access, link_token, start_at, end_at, rules (JSON), next_bid_seq, version, tie_seed | `rules` includes the currency. It may be incomplete in a draft and is locked at opening; `audit_events` records changes after publishing. `version` increases with every visible change |
+| `items` | auction_id, title, description, details (JSON), quantity, current_price, leading_bid_id | The last two are stored for speed and can be recalculated from `bids` |
 | `item_images` | item_id, file_name, position | |
 | `invitations` | auction_id, email, token_hash, field_values, status | Token is stored only as a hash |
 | `participants` | auction_id, user_id, alias, status | Alias is assigned on joining, such as "Bidder 7" |
@@ -411,7 +409,9 @@ All paths start with `/api`. Request and response types live in `packages/contra
 |---|---|---|
 | `GET /auctions` | Browse and search public auctions | Anyone |
 | `POST /auctions` | Create a draft | Verified user |
-| `GET /auctions/:id` | Details, current state and server time | Anyone with access |
+| `GET /me/auctions` | List own auctions | Signed-in user |
+| `GET /me/auctions/:id` | Own auction with every setting, including the reserve price | Organiser |
+| `GET /auctions/:id` | Public view: details, current state and server time | Anyone with access |
 | `PATCH /auctions/:id` | Edit a draft or scheduled auction | Organiser |
 | `POST /auctions/:id/items` | Add an item | Organiser |
 | `POST /items/:id/images` | Upload a photo | Organiser |
