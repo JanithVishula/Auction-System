@@ -5,6 +5,7 @@ import {
   boolean,
   check,
   index,
+  integer,
   jsonb,
   pgEnum,
   pgTable,
@@ -158,6 +159,23 @@ export const items = pgTable(
       .default(sql`'[]'::jsonb`),
   },
   (table) => [index('items_auction_id_index').on(table.auctionId)],
+);
+
+/** Photos of an item. The pictures themselves are files, named after the row's ID. */
+export const itemImages = pgTable(
+  'item_images',
+  {
+    id: id(),
+    itemId: uuid('item_id')
+      .notNull()
+      .references(() => items.id, { onDelete: 'cascade' }),
+    /** Lowest first. Numbers may be skipped or negative. */
+    position: integer('position').notNull(),
+    width: integer('width').notNull(),
+    height: integer('height').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [index('item_images_item_id_index').on(table.itemId)],
 );
 
 /**

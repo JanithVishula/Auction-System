@@ -22,6 +22,13 @@
       "when": 1798614924173,
       "tag": "0002_publishing_and_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798617472477,
+      "tag": "0003_item_images",
+      "breakpoints": true
     }
   ]
 }
