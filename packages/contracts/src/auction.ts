@@ -1,5 +1,6 @@
 import { draftRuleSetSchema } from '@auction/engine';
 import { z } from 'zod';
+import { photoSchema } from './photo.js';
 
 // Control characters and broken emoji halves cannot be stored in PostgreSQL.
 const ONE_LINE = /^[^\p{Cc}\p{Cs}]*$/u;
@@ -97,6 +98,8 @@ export type OwnAuctionSummary = z.infer<typeof ownAuctionSummarySchema>;
 export const ownAuctionSchema = ownAuctionSummarySchema.extend({
   description: z.string(),
   details: z.array(itemDetailSchema),
+  /** The first one is shown in lists. */
+  photos: z.array(photoSchema),
   rules: draftRuleSetSchema,
   cancelReason: z.string().nullable(),
 });

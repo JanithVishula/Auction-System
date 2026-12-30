@@ -9,5 +9,6 @@ import { PublicAuctionsService } from './public-auctions.service.js';
   imports: [AuthModule],
   controllers: [AuctionsController, PublicAuctionsController],
   providers: [AuctionsService, PublicAuctionsService],
+  exports: [AuctionsService],
 })
 export class AuctionsModule {}

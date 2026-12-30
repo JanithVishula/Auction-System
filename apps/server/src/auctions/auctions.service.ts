@@ -4,6 +4,7 @@ import type {
   CreateAuction,
   OwnAuction,
   OwnAuctionSummary,
+  Photo,
   Problem,
   UpdateAuction,
 } from '@auction/contracts';
@@ -16,10 +17,16 @@ import { ApiError } from '../http/api-error.js';
 import type { Database } from '../infrastructure/database.js';
 import { DATABASE } from '../infrastructure/tokens.js';
 import { checkAuction } from './check-auction.js';
-import { toOwnAuction, toSummary, type AuctionRow, type ItemRow } from './own-auction.js';
+import {
+  loadPhotos,
+  toOwnAuction,
+  toSummary,
+  type AuctionRow,
+  type ItemRow,
+} from './own-auction.js';
 
-type OwnRow = { auction: AuctionRow; item: ItemRow };
-type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
+export type OwnRow = { auction: AuctionRow; item: ItemRow; photos: Photo[] };
+export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 /** Undefined means "leave as it was", and null means "make empty". */
 const toDate = (time: string | null | undefined) =>
@@ -38,7 +45,7 @@ export class AuctionsService {
       if (!auction) throw new Error('The auction was not saved');
       const [item] = await tx.insert(items).values({ auctionId: auction.id, title }).returning();
       if (!item) throw new Error('The item was not saved');
-      return toOwnAuction(auction, item);
+      return toOwnAuction(auction, item, []);
     });
   }
 
@@ -53,8 +60,8 @@ export class AuctionsService {
   }
 
   async getOwn(organiserId: string, id: string): Promise<OwnAuction> {
-    const { auction, item } = await this.findOwn(this.database, organiserId, id);
-    return toOwnAuction(auction, item);
+    const { auction, item, photos } = await this.findOwn(this.database, organiserId, id);
+    return toOwnAuction(auction, item, photos);
   }
 
   async check(organiserId: string, id: string): Promise<AuctionCheck> {
@@ -64,28 +71,20 @@ export class AuctionsService {
   }
 
   update(organiserId: string, id: string, changes: UpdateAuction): Promise<OwnAuction> {
-    return this.change(organiserId, id, async (tx, before, now) => {
-      const { status } = before.auction;
-      const bidsMayExist = before.auction.startAt !== null && before.auction.startAt <= now;
-      if (status !== 'draft' && (status !== 'scheduled' || bidsMayExist)) {
-        throw conflict('AUCTION_LOCKED', 'An auction cannot be changed once bidding opens', status);
-      }
-
+    return this.edit(organiserId, id, changes, async (tx, { auction }, now) => {
       const { title, description, details, rules } = changes;
       const startAt = toDate(changes.startAt);
       const endAt = toDate(changes.endAt);
 
       // People can already see a scheduled auction, so it must stay complete.
-      if (status === 'scheduled') {
-        const { auction } = before;
+      if (auction.status === 'scheduled') {
         const settings = {
-          status,
+          status: auction.status,
           startAt: startAt === undefined ? auction.startAt : startAt,
           endAt: endAt === undefined ? auction.endAt : endAt,
           rules: rules ?? auction.rules,
         };
         refuseProblems(checkAuction(settings, now));
-        await record(tx, id, organiserId, now, 'changed', changes);
       }
 
       await saveAuction(tx, id, { startAt, endAt, rules, updatedAt: now });
@@ -95,8 +94,27 @@ export class AuctionsService {
     });
   }
 
+  /** A change to what is being sold, which is only allowed until bidding opens. */
+  edit(
+    organiserId: string,
+    id: string,
+    changes: object,
+    apply: (tx: Transaction, before: OwnRow, now: Date) => Promise<void>,
+  ): Promise<OwnAuction> {
+    return this.change(organiserId, id, async (tx, before, now) => {
+      const { status, startAt } = before.auction;
+      const bidsMayExist = startAt !== null && startAt <= now;
+      if (status !== 'draft' && (status !== 'scheduled' || bidsMayExist)) {
+        throw conflict('AUCTION_LOCKED', 'An auction cannot be changed once bidding opens', status);
+      }
+      await apply(tx, before, now);
+      await saveAuction(tx, id, { updatedAt: now });
+      if (status === 'scheduled') await record(tx, id, organiserId, now, 'changed', changes);
+    });
+  }
+
   publish(organiserId: string, id: string): Promise<OwnAuction> {
-    return this.change(organiserId, id, async (tx, { auction, item }, now) => {
+    return this.change(organiserId, id, async (tx, { auction, item, photos }, now) => {
       if (auction.status !== 'draft') {
         throw conflict('ALREADY_PUBLISHED', 'This auction is already published', auction.status);
       }
@@ -107,7 +125,7 @@ export class AuctionsService {
         startAt: auction.startAt ?? now,
         updatedAt: now,
       });
-      await record(tx, id, organiserId, now, 'published', toOwnAuction(published, item));
+      await record(tx, id, organiserId, now, 'published', toOwnAuction(published, item, photos));
     });
   }
 
@@ -137,7 +155,7 @@ export class AuctionsService {
       // Read after the lock, because waiting for it takes time.
       await apply(tx, before, await currentTime(tx));
       const after = await this.findOwn(tx, organiserId, id);
-      return toOwnAuction(after.auction, after.item);
+      return toOwnAuction(after.auction, after.item, after.photos);
     });
   }
 
@@ -152,7 +170,8 @@ export class AuctionsService {
       .innerJoin(items, eq(items.auctionId, auctions.id))
       .where(ownedBy(organiserId, id));
     if (!row) throw notFound();
-    return row;
+    const photos = await loadPhotos(database, [row.item.id]);
+    return { ...row, photos: photos.get(row.item.id) ?? [] };
   }
 }
 

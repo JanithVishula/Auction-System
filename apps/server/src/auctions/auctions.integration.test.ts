@@ -6,76 +6,27 @@ import {
   type OwnAuction,
 } from '@auction/contracts';
 import { englishTemplate } from '@auction/engine';
-import type { INestApplication } from '@nestjs/common';
-import { eq, sql } from 'drizzle-orm';
-import type { Redis } from 'ioredis';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { Config } from '../config.js';
-import { createApi } from '../create-api.js';
-import { auctions, auditEvents, items, outboxEvents, users } from '../database/schema.js';
-import type { Database } from '../infrastructure/database.js';
-import { CONFIG, DATABASE, REDIS } from '../infrastructure/tokens.js';
+import { auctions, auditEvents, items, users } from '../database/schema.js';
+import { failure, startTestApi, type TestApi } from '../testing/test-api.js';
 
-let app: INestApplication;
-let database: Database;
-let website: string;
-let base: string;
+let api: TestApi;
+let database: TestApi['database'];
+let send: TestApi['send'];
 let ann: string;
 let ben: string;
 
 beforeAll(async () => {
-  app = await createApi({ logger: ['error'] });
-  await app.listen(0, '127.0.0.1');
-  base = `${await app.getUrl()}/api`;
-  database = app.get(DATABASE);
-  website = app.get<Config>(CONFIG).WEB_URL;
-  await clear();
-  await app.get<Redis>(REDIS).flushdb();
-  [ann, ben] = await Promise.all([signedIn('ann@example.com'), signedIn('ben@example.com')]);
+  api = await startTestApi();
+  ({ database, send } = api);
+  [ann, ben] = await Promise.all([
+    api.signedIn('ann@example.com'),
+    api.signedIn('ben@example.com'),
+  ]);
 });
-
-// Audit events refuse to be deleted one by one, but tests may empty whole tables.
-const clearAuctions = () => database.execute(sql`truncate auctions cascade`);
-
-async function clear() {
-  await clearAuctions();
-  await database.delete(users);
-  await database.delete(outboxEvents);
-}
-
-afterAll(async () => {
-  // Other test files delete users, which is refused while they have auctions.
-  await clear();
-  await app.close();
-});
-
-beforeEach(async () => void (await clearAuctions()));
-
-async function send(
-  method: string,
-  path: string,
-  cookie = '',
-  body?: unknown,
-  origin: string | null = website,
-) {
-  const response = await fetch(base + path, {
-    method,
-    headers: { cookie, 'content-type': 'application/json', ...(origin && { origin }) },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  return { status: response.status, body: await response.json(), response };
-}
-
-/** Registers someone and returns their sign-in cookie. */
-async function signedIn(email: string, emailVerified = true): Promise<string> {
-  const password = 'correct horse';
-  await send('POST', '/auth/sign-up/email', '', { name: 'Someone', email, password });
-  await database.update(users).set({ emailVerified }).where(eq(users.email, email));
-  const { response } = await send('POST', '/auth/sign-in/email', '', { email, password });
-  const cookie = response.headers.get('set-cookie')?.split(';')[0];
-  if (!cookie) throw new Error('Not signed in');
-  return cookie;
-}
+afterAll(() => api.close());
+beforeEach(async () => void (await api.clearAuctions()));
 
 async function newDraft(cookie = ann, title = 'Toyota Corolla'): Promise<OwnAuction> {
   const { status, body } = await send('POST', '/auctions', cookie, { title });
@@ -112,8 +63,6 @@ async function setStatus(id: string, status: OwnAuction['status']) {
 
 const history = () => database.select().from(auditEvents).orderBy(auditEvents.id);
 
-const failure = (status: number, code: string) => ({ status, body: { code } });
-
 describe('creating a draft', () => {
   it('starts with the English template', async () => {
     expect(await newDraft(ann, '  Toyota Corolla  ')).toMatchObject({
@@ -128,7 +77,7 @@ describe('creating a draft', () => {
   });
 
   it('needs a confirmed email address', async () => {
-    const eve = await signedIn('eve@example.com', false);
+    const eve = await api.signedIn('eve@example.com', false);
     expect(await send('POST', '/auctions', eve, { title: 'Car' })).toMatchObject(
       failure(403, 'EMAIL_NOT_CONFIRMED'),
     );
@@ -503,7 +452,7 @@ describe('access', () => {
       expect(reply).toMatchObject(failure(401, 'SIGN_IN_REQUIRED'));
     }
 
-    const sam = await signedIn('sam@example.com');
+    const sam = await api.signedIn('sam@example.com');
     await database
       .update(users)
       .set({ suspendedAt: new Date() })

@@ -161,7 +161,7 @@ Better Auth manages its own session, credential and verification tables.
 | `users` | email, display_name, role, suspended_at | `role` is `user` or `admin` |
 | `auctions` | organiser_id, status, access, link_token, start_at, end_at, rules (JSON), cancel_reason, next_bid_seq, version, tie_seed | `rules` includes the currency. It may be incomplete in a draft and is locked at opening; `audit_events` records changes after publishing. `version` increases with every visible change |
 | `items` | auction_id, title, description, details (JSON), quantity, current_price, leading_bid_id | The last two are stored for speed and can be recalculated from `bids` |
-| `item_images` | item_id, file_name, position | |
+| `item_images` | item_id, position, width, height | Files are named after the row's ID, in a `small` and a `large` size |
 | `invitations` | auction_id, email, token_hash, field_values, status | Token is stored only as a hash |
 | `participants` | auction_id, user_id, alias, status | Alias is assigned on joining, such as "Bidder 7" |
 | `bids` | auction_id, item_id, participant_id, amount, seq, status, request_id, placed_at | `seq` gives an exact order within the auction |
@@ -414,7 +414,10 @@ All paths start with `/api`. Request and response types live in `packages/contra
 | `GET /auctions/:id` | Public view, without the reserve amount: details, current state and server time | Anyone with access |
 | `PATCH /auctions/:id` | Edit a draft or scheduled auction | Organiser |
 | `POST /auctions/:id/items` | Add an item | Organiser |
-| `POST /items/:id/images` | Upload a photo | Organiser |
+| `POST /auctions/:id/photos` | Upload a photo | Organiser |
+| `DELETE /auctions/:id/photos/:photoId` | Remove a photo | Organiser |
+| `POST /auctions/:id/photos/:photoId/first` | Make it the main photo | Organiser |
+| `GET /photos/:id/:size` | View a photo | Anyone with access to its auction |
 | `GET /auctions/:id/check` | List what must be fixed before publishing; the rule summary is added in R2 | Organiser |
 | `POST /auctions/:id/publish` | Publish | Organiser |
 | `POST /auctions/:id/cancel` | Cancel with a reason | Organiser, administrator |

@@ -3,6 +3,7 @@ import {
   toPublicAuction,
   type AuctionPage,
   type BrowseAuctions,
+  type Photo,
   type PublicAuction,
 } from '@auction/contracts';
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
@@ -12,7 +13,7 @@ import { auctions, items, users } from '../database/schema.js';
 import { ApiError } from '../http/api-error.js';
 import type { Database } from '../infrastructure/database.js';
 import { DATABASE } from '../infrastructure/tokens.js';
-import { toOwnAuction } from './own-auction.js';
+import { loadPhotos, toOwnAuction } from './own-auction.js';
 
 export const PAGE_SIZE = 20;
 
@@ -34,10 +35,15 @@ export class PublicAuctionsService {
       // One extra row shows whether there is another page.
       .limit(PAGE_SIZE + 1)
       .offset((page - 1) * PAGE_SIZE);
+    const shown = rows.slice(0, PAGE_SIZE);
+    const photos = await loadPhotos(
+      this.database,
+      shown.map(({ item }) => item.id),
+    );
     return {
-      auctions: rows
-        .slice(0, PAGE_SIZE)
-        .map((row) => auctionListingSchema.parse(toPublic(row, now))),
+      auctions: shown.map((row) =>
+        auctionListingSchema.parse(toPublic(row, photos.get(row.item.id), now)),
+      ),
       hasMore: rows.length > PAGE_SIZE,
     };
   }
@@ -45,7 +51,8 @@ export class PublicAuctionsService {
   async get(id: string): Promise<PublicAuction> {
     const [row] = await this.select().where(and(eq(auctions.id, id), ne(auctions.status, 'draft')));
     if (!row) throw new ApiError(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'Auction not found');
-    return toPublic(row, await currentTime(this.database));
+    const photos = await loadPhotos(this.database, [row.item.id]);
+    return toPublic(row, photos.get(row.item.id), await currentTime(this.database));
   }
 
   private select() {
@@ -64,8 +71,8 @@ type Row = {
   organiserName: string;
 };
 
-const toPublic = ({ auction, item, organiserName }: Row, now: Date) =>
-  toPublicAuction(toOwnAuction(auction, item), organiserName, now);
+const toPublic = ({ auction, item, organiserName }: Row, photos: Photo[] = [], now: Date) =>
+  toPublicAuction(toOwnAuction(auction, item, photos), organiserName, now);
 
 /** The same rules as `phaseOf` in contracts, for searching. */
 function inPhase(phase: BrowseAuctions['phase'], now: Date): SQL | undefined {

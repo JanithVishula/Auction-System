@@ -5,6 +5,7 @@ import {
   type OwnAuction,
   type OwnAuctionSummary,
 } from './auction.js';
+import { photoSchema } from './photo.js';
 
 /** What visitors see. The clock may run a moment late, so this follows the times themselves. */
 const phaseSchema = z.enum(['scheduled', 'open', 'ended', 'cancelled']);
@@ -40,6 +41,8 @@ export const auctionListingSchema = z.object({
   endAt: timeSchema,
   currency: z.string(),
   startPrice: z.number(),
+  /** The first photo. */
+  photo: photoSchema.nullable(),
   buyNowPrice: z.number().nullable(),
 });
 
@@ -55,6 +58,7 @@ export type AuctionPage = z.infer<typeof auctionPageSchema>;
 export const publicAuctionSchema = auctionListingSchema.extend({
   description: z.string(),
   details: z.array(itemDetailSchema),
+  photos: z.array(photoSchema),
   organiserName: z.string(),
   minIncrease: z.number(),
   /** Only whether there is one. The amount is secret. */
@@ -83,6 +87,8 @@ export function toPublicAuction(own: OwnAuction, organiserName: string, now: Dat
     buyNowPrice: format.buyNowPrice,
     description: own.description,
     details: own.details,
+    photo: own.photos[0] ?? null,
+    photos: own.photos,
     organiserName,
     minIncrease: format.minIncrease,
     hasReserve: winners.reserve !== null,

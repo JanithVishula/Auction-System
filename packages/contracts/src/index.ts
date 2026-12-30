@@ -3,4 +3,5 @@ export { amountSchema } from '@auction/engine';
 export * from './account.js';
 export * from './auction.js';
 export * from './health.js';
+export * from './photo.js';
 export * from './public-auction.js';

@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
 const port = z.coerce.number().int().min(1).max(65535);
@@ -19,6 +20,8 @@ const configSchema = z.object({
   REDIS_DB: z.coerce.number().int().min(0).max(15).default(0),
   SMTP_HOST: z.string().default('127.0.0.1'),
   MAILPIT_SMTP_PORT: port.default(1025),
+  /** Folder for uploaded photos. */
+  UPLOADS_DIR: z.string().default(fileURLToPath(new URL('../../../uploads', import.meta.url))),
   EMAIL_FROM: z.string().default('Auction Platform <no-reply@auction.example>'),
 });
 
