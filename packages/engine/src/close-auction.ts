@@ -11,7 +11,7 @@ export function closeAuction(rules: RuleSet, bids: readonly Bid[]): Result[] {
   const participantIds = [...new Set(bids.map((bid) => bid.participantId))];
   const price = highestAmount(bids);
 
-  if (price === null || !reserveMet(rules.winners, bids)) {
+  if (price === null || !reserveMet(rules.winners, price)) {
     return participantIds.map((participantId) => ({
       participantId,
       outcome: 'lost',

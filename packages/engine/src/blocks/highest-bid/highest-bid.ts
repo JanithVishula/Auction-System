@@ -1,7 +1,5 @@
 import { z } from 'zod';
 import { amountSchema } from '../../amount.js';
-import { highestAmount } from '../../bids.js';
-import type { Bid } from '../../types.js';
 
 export const highestBidSettings = z.strictObject({
   type: z.literal('highest-bid'),
@@ -12,8 +10,10 @@ export const highestBidSettings = z.strictObject({
 
 export type HighestBidSettings = z.infer<typeof highestBidSettings>;
 
-/** Whether the item would be sold at the current price. True if there is a bid and no reserve. */
-export function reserveMet(settings: HighestBidSettings, bids: readonly Bid[]): boolean {
-  const highest = highestAmount(bids);
+/** Whether the item would be sold now. True if there is a bid and no reserve. */
+export function reserveMet(
+  settings: Pick<HighestBidSettings, 'reserve'>,
+  highest: number | null,
+): boolean {
   return highest !== null && highest >= (settings.reserve ?? 0);
 }

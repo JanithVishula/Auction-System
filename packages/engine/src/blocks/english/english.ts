@@ -21,8 +21,10 @@ export const englishDraftSettings = englishSettings.extend({
 export type EnglishSettings = z.infer<typeof englishSettings>;
 
 /** The first bid must reach the start price. Later bids must beat the highest by the increase. */
-function minimumBid(settings: EnglishSettings, bids: readonly Bid[]): number {
-  const highest = highestAmount(bids);
+export function minimumBid(
+  settings: Pick<EnglishSettings, 'startPrice' | 'minIncrease' | 'buyNowPrice'>,
+  highest: number | null,
+): number {
   const minimum = highest === null ? settings.startPrice : highest + settings.minIncrease;
   // Near the "buy now" price a full increase may not fit, but buying must stay possible.
   return settings.buyNowPrice === null ? minimum : Math.min(minimum, settings.buyNowPrice);
@@ -34,7 +36,7 @@ export function englishOnBid(
   amount: number,
 ): Decision {
   const { buyNowPrice } = settings;
-  const minimum = minimumBid(settings, bids);
+  const minimum = minimumBid(settings, highestAmount(bids));
   if (amount < minimum) return { accepted: false, code: 'BID_TOO_LOW', data: { minimum } };
   if (buyNowPrice !== null && amount > buyNowPrice) {
     return { accepted: false, code: 'BID_ABOVE_BUY_NOW', data: { buyNowPrice } };
