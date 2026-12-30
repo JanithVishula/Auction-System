@@ -1,5 +1,32 @@
-import { defineConfig } from 'vitest/config';
+import { existsSync } from 'node:fs';
+import { configDefaults, defineConfig } from 'vitest/config';
+
+if (existsSync('.env')) process.loadEnvFile('.env');
+
+const INTEGRATION = 'apps/server/src/**/*.integration.test.ts';
 
 export default defineConfig({
-  test: { include: ['{apps,packages}/*/src/**/*.test.{ts,tsx}'] },
+  test: {
+    projects: [
+      {
+        test: {
+          name: 'unit',
+          include: ['{apps,packages}/*/src/**/*.test.{ts,tsx}'],
+          exclude: [...configDefaults.exclude, INTEGRATION],
+        },
+      },
+      {
+        // Needs `npm run services:up`. Uses its own database and Redis number.
+        test: {
+          name: 'integration',
+          include: [INTEGRATION],
+          globalSetup: 'apps/server/src/testing/setup.ts',
+          env: { POSTGRES_DB: 'auction_test', REDIS_DB: '1' },
+          fileParallelism: false,
+          testTimeout: 30_000,
+          hookTimeout: 30_000,
+        },
+      },
+    ],
+  },
 });
