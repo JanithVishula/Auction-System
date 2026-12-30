@@ -1,3 +1,5 @@
-// The auction rules will live here (docs/DESIGN.md, section 4).
+// The auction rules (docs/DESIGN.md, section 4).
 // This package must stay pure: no database, network, clock or randomness.
-export {};
+export * from './evaluate-bid.js';
+export * from './rules.js';
+export type * from './types.js';
