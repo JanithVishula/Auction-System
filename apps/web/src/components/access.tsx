@@ -22,11 +22,11 @@ export function SignedOutOnly() {
   return <Outlet />;
 }
 
-function Loading() {
+export function Loading() {
   return <p role="status">Loading...</p>;
 }
 
-function Unreachable() {
+export function Unreachable() {
   return (
     <Page title="The server is not answering">
       <p>Check that it is running, then reload this page.</p>

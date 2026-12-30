@@ -1,5 +1,5 @@
 import { useUser } from '../auth.js';
-import { ButtonLink } from '../components/controls.js';
+import { ButtonLink, TextLink } from '../components/controls.js';
 import { Paddle } from '../components/Paddle.js';
 import { Page } from '../components/Page.js';
 
@@ -13,11 +13,11 @@ export function HomePage() {
             Sell a car to the highest bidder, or share out internship places with points. Open it to
             everyone or only to the people you invite.
           </p>
-          <p className="text-ink-soft">
-            Creating auctions is still being built. For now you can set up your account.
-          </p>
-          {!loading && !user && <ButtonLink to="/register">Register</ButtonLink>}
-          {user && <ButtonLink to="/account">Go to your account</ButtonLink>}
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+            {!loading && !user && <ButtonLink to="/register">Register</ButtonLink>}
+            {user && <ButtonLink to="/my-auctions/new">Create an auction</ButtonLink>}
+            <TextLink to="/auctions">See open auctions</TextLink>
+          </div>
         </Page>
       </div>
       <div className="shrink-0 self-center p-4">

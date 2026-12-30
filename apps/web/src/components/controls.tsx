@@ -38,19 +38,28 @@ export function TextLink({ to, children }: { to: string; children: ReactNode }) 
   );
 }
 
-interface FieldProps extends ComponentProps<'input'> {
+interface FrameProps {
   label: string;
-  name: string;
-  hint?: string;
+  hint?: ReactNode;
   error?: string;
 }
 
-export function Field({ label, hint, error, type = 'text', ...props }: FieldProps) {
-  const id = useId();
-  const [shown, setShown] = useState(false);
-  const isPassword = type === 'password';
-  const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ');
+interface ControlProps {
+  id: string;
+  className: string;
+  'aria-invalid': true | undefined;
+  'aria-describedby': string | undefined;
+}
 
+/** Puts a label, hint and error around a control, and connects them for screen readers. */
+function Frame({
+  label,
+  hint,
+  error,
+  children,
+}: FrameProps & { children: (props: ControlProps) => ReactNode }) {
+  const id = useId();
+  const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ');
   return (
     <div>
       <label htmlFor={id} className="font-semibold">
@@ -62,26 +71,14 @@ export function Field({ label, hint, error, type = 'text', ...props }: FieldProp
         </p>
       )}
       <div className="relative mt-1.5">
-        <input
-          id={id}
-          type={isPassword && shown ? 'text' : type}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy || undefined}
-          className={`min-h-11 w-full rounded-lg border px-3 py-2 ${
+        {children({
+          id,
+          className: `min-h-11 w-full rounded-lg border bg-white px-3 py-2 ${
             error ? 'border-2 border-problem' : 'border-edge'
-          } ${isPassword ? 'pr-20' : ''}`}
-          {...props}
-        />
-        {isPassword && (
-          <button
-            type="button"
-            aria-label={shown ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
-            className="absolute inset-y-0 right-0 rounded-lg px-4 font-semibold underline underline-offset-4"
-            onClick={() => setShown(!shown)}
-          >
-            {shown ? 'Hide' : 'Show'}
-          </button>
-        )}
+          }`,
+          'aria-invalid': error ? true : undefined,
+          'aria-describedby': describedBy || undefined,
+        })}
       </div>
       {error && (
         <p id={`${id}-error`} className="mt-1.5 font-semibold text-problem">
@@ -89,6 +86,69 @@ export function Field({ label, hint, error, type = 'text', ...props }: FieldProp
         </p>
       )}
     </div>
+  );
+}
+
+type FieldProps = FrameProps & ComponentProps<'input'> & { name: string };
+
+export function Field({ label, hint, error, type = 'text', ...props }: FieldProps) {
+  const [shown, setShown] = useState(false);
+  const isPassword = type === 'password';
+
+  return (
+    <Frame label={label} hint={hint} error={error}>
+      {({ className, ...control }) => (
+        <>
+          <input
+            type={isPassword && shown ? 'text' : type}
+            className={`${className} ${isPassword ? 'pr-20' : ''}`}
+            {...control}
+            {...props}
+          />
+          {isPassword && (
+            <button
+              type="button"
+              aria-label={shown ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
+              className="absolute inset-y-0 right-0 rounded-lg px-4 font-semibold underline underline-offset-4"
+              onClick={() => setShown(!shown)}
+            >
+              {shown ? 'Hide' : 'Show'}
+            </button>
+          )}
+        </>
+      )}
+    </Frame>
+  );
+}
+
+export function TextArea({
+  label,
+  hint,
+  error,
+  ...props
+}: FrameProps & ComponentProps<'textarea'> & { name: string }) {
+  return (
+    <Frame label={label} hint={hint} error={error}>
+      {(control) => <textarea rows={5} {...control} {...props} />}
+    </Frame>
+  );
+}
+
+export function Select({
+  label,
+  hint,
+  error,
+  children,
+  ...props
+}: FrameProps & ComponentProps<'select'> & { name: string }) {
+  return (
+    <Frame label={label} hint={hint} error={error}>
+      {(control) => (
+        <select {...control} {...props}>
+          {children}
+        </select>
+      )}
+    </Frame>
   );
 }
 

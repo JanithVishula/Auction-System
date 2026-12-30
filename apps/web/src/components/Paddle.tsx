@@ -5,7 +5,14 @@ interface PaddleProps {
 
 /** A bidder's paddle. Decoration only: the name is always written elsewhere too. */
 export function Paddle({ name, raised = false }: PaddleProps) {
-  const size = name.length > 24 ? 'text-xl' : name.length > 10 ? 'text-3xl' : 'text-5xl';
+  // Long names and long words both need smaller letters, so that no word is cut in two.
+  const longestWord = Math.max(...name.split(/\s+/).map((word) => word.length));
+  const size =
+    name.length > 24 || longestWord > 11
+      ? 'text-xl'
+      : name.length > 10 || longestWord > 7
+        ? 'text-3xl'
+        : 'text-5xl';
   return (
     <div
       aria-hidden="true"

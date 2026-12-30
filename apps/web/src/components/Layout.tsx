@@ -20,9 +20,14 @@ export function Layout() {
         <Link to="/" className="text-lg font-extrabold [font-stretch:115%]">
           Auction Platform
         </Link>
-        <nav aria-label="Account" className="flex min-h-11 min-w-0 items-center gap-6">
+        <nav
+          aria-label="Main"
+          className="flex min-h-11 min-w-0 flex-wrap items-center gap-x-6 gap-y-1"
+        >
+          <TextLink to="/auctions">Auctions</TextLink>
           {user ? (
             <>
+              <TextLink to="/my-auctions">Your auctions</TextLink>
               <Link
                 to="/account"
                 className="block max-w-48 truncate py-2 font-semibold underline underline-offset-4 hover:decoration-2"
