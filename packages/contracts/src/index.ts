@@ -1,3 +1,3 @@
 export * from './account.js';
-export * from './amount.js';
+export * from './auction.js';
 export * from './health.js';

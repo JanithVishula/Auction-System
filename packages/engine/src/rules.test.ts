@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { ruleSetSchema } from './rules.js';
+import { draftRuleSetSchema, englishTemplate, ruleSetSchema } from './rules.js';
 import { carSale } from './testing/car-sale.js';
 
 const rules = carSale();
@@ -11,6 +11,11 @@ test('accepts a simple car sale, with or without the optional prices', () => {
   expect(ruleSetSchema.parse(rules)).toEqual(rules);
   expect(ruleSetSchema.parse(full)).toEqual(full);
   expect(ruleSetSchema.parse({ ...rules, timing: [] }).timing).toEqual([]);
+});
+
+test('the English template is a valid draft that only misses its two prices', () => {
+  expect(draftRuleSetSchema.parse(englishTemplate())).toEqual(englishTemplate());
+  expect(problemPaths(englishTemplate())).toEqual(['format.startPrice', 'format.minIncrease']);
 });
 
 test.each([0, -1, 0.5, 1_000_000_000_001, NaN, Infinity, '100', undefined])(

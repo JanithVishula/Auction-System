@@ -1,5 +1,5 @@
-import { amountSchema } from '@auction/contracts';
 import { z } from 'zod';
+import { amountSchema } from '../../amount.js';
 import { highestAmount } from '../../bids.js';
 import type { Bid } from '../../types.js';
 

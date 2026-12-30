@@ -1,5 +1,5 @@
-import { amountSchema } from '@auction/contracts';
 import { z } from 'zod';
+import { amountSchema } from '../../amount.js';
 import { highestAmount } from '../../bids.js';
 import type { Bid, Decision } from '../../types.js';
 
@@ -10,6 +10,12 @@ export const englishSettings = z.strictObject({
   minIncrease: amountSchema,
   /** A bid of exactly this amount wins at once. Null turns "buy now" off. */
   buyNowPrice: amountSchema.nullable(),
+});
+
+/** In a draft, the required prices may still be empty. */
+export const englishDraftSettings = englishSettings.extend({
+  startPrice: amountSchema.nullable(),
+  minIncrease: amountSchema.nullable(),
 });
 
 export type EnglishSettings = z.infer<typeof englishSettings>;

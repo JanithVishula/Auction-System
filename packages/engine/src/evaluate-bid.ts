@@ -1,4 +1,4 @@
-import { amountSchema } from '@auction/contracts';
+import { amountSchema } from './amount.js';
 import { englishOnBid } from './blocks/english/english.js';
 import { extendedEnd } from './blocks/extend-on-late-bid/extend-on-late-bid.js';
 import type { RuleSet } from './rules.js';

@@ -42,8 +42,8 @@ export default defineConfig(
         {
           patterns: [
             {
-              regex: '^(?!\\.{1,2}/|zod$|@auction/contracts$)',
-              message: 'The engine may only import its own files, zod and @auction/contracts.',
+              regex: '^(?!\\.{1,2}/|zod$)',
+              message: 'The engine may only import its own files and zod.',
             },
             {
               regex: '(^|/)apps/',
