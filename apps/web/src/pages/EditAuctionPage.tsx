@@ -22,8 +22,9 @@ export function EditAuctionPage() {
   const auction = result.data;
   const now = new Date();
   const isDraft = auction.status === 'draft';
-  const canEdit = isDraft || phaseOf(auction, now) === 'scheduled';
-  const canCancel = ['scheduled', 'open', 'closed'].includes(auction.status);
+  const phase = phaseOf(auction, now);
+  const canEdit = isDraft || phase === 'scheduled';
+  const canCancel = !isDraft && (phase === 'scheduled' || phase === 'open');
   const { reserve } = auction.rules.winners;
 
   return (
