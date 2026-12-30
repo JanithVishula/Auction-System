@@ -1,14 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import { evaluateBid } from './evaluate-bid.js';
 import type { RuleSet } from './rules.js';
+import { carSale } from './testing/car-sale.js';
 import type { AuctionState, AuctionStatus, Bid, NewBid } from './types.js';
 
-// The car sale from docs/REQUIREMENTS.md, section 6.1. Amounts are in cents.
-const rules: RuleSet = {
-  schemaVersion: 1,
-  currency: { type: 'money', code: 'USD' },
-  format: { type: 'english', version: 1, startPrice: 500_000, minIncrease: 10_000 },
-};
+const rules = carSale();
 
 const endsAt = new Date('2027-01-10T12:00:00Z');
 const beforeEnd = new Date('2027-01-10T11:00:00Z');
@@ -55,8 +51,82 @@ describe('price', () => {
   });
 });
 
+describe('buy now', () => {
+  const buyNow = carSale({ format: { buyNowPrice: 800_000 } });
+  const bought = {
+    accepted: true,
+    effects: [{ type: 'set-price', price: 800_000 }, { type: 'end-now' }],
+  };
+  const near = auction({ bids: [{ participantId: 'one', amount: 795_000 }] });
+
+  test('a bid of the "buy now" price ends the auction', () => {
+    expect(evaluateBid(buyNow, auction(), bidOf(800_000), beforeEnd)).toEqual(bought);
+  });
+
+  test('a lower bid is an ordinary bid', () => {
+    expect(evaluateBid(buyNow, auction(), bidOf(799_999), beforeEnd)).toEqual(accepted(799_999));
+  });
+
+  test('nobody can pay more than the "buy now" price by mistake', () => {
+    expect(evaluateBid(buyNow, auction(), bidOf(800_001), beforeEnd)).toEqual({
+      accepted: false,
+      code: 'BID_ABOVE_BUY_NOW',
+      data: { buyNowPrice: 800_000 },
+    });
+  });
+
+  test('buying stays possible when a full increase no longer fits', () => {
+    expect(evaluateBid(buyNow, near, bidOf(799_999), beforeEnd)).toEqual(tooLow(800_000));
+    expect(evaluateBid(buyNow, near, bidOf(800_000), beforeEnd)).toEqual(bought);
+  });
+
+  test('buying in the last seconds ends the auction instead of extending it', () => {
+    const lastSecond = new Date(endsAt.getTime() - 1000);
+    expect(evaluateBid(buyNow, auction(), bidOf(800_000), lastSecond)).toEqual(bought);
+  });
+});
+
+describe('late bids', () => {
+  const secondsBeforeEnd = (seconds: number) => new Date(endsAt.getTime() - seconds * 1000);
+  const extendedTo = (time: string) => ({
+    accepted: true,
+    effects: [
+      { type: 'set-price', price: 500_000 },
+      { type: 'extend', endsAt: new Date(time) },
+    ],
+  });
+  const bidAt = (now: Date, timing = rules.timing) =>
+    evaluateBid({ ...rules, timing }, auction(), bidOf(500_000), now);
+
+  test('a bid 30 seconds before the end leaves 2 minutes', () => {
+    expect(bidAt(secondsBeforeEnd(30))).toEqual(extendedTo('2027-01-10T12:01:30Z'));
+  });
+
+  test('the end moves only when less than 2 minutes remain', () => {
+    expect(bidAt(secondsBeforeEnd(121))).toEqual(accepted(500_000));
+    expect(bidAt(secondsBeforeEnd(120))).toEqual(accepted(500_000));
+    expect(bidAt(secondsBeforeEnd(119))).toEqual(extendedTo('2027-01-10T12:00:01Z'));
+  });
+
+  test('a refused bid does not move the end', () => {
+    expect(evaluateBid(rules, auction(), bidOf(1), secondsBeforeEnd(30))).toEqual(tooLow(500_000));
+  });
+
+  test('the organiser can turn it off', () => {
+    expect(bidAt(secondsBeforeEnd(1), [])).toEqual(accepted(500_000));
+  });
+
+  test('the latest time wins, whatever the order', () => {
+    const block = (windowSeconds: number) =>
+      ({ type: 'extend-on-late-bid', version: 1, windowSeconds }) as const;
+    const expected = extendedTo('2027-01-10T12:04:30Z');
+    expect(bidAt(secondsBeforeEnd(30), [block(60), block(300)])).toEqual(expected);
+    expect(bidAt(secondsBeforeEnd(30), [block(300), block(60)])).toEqual(expected);
+  });
+});
+
 describe('closing time', () => {
-  const at = (now: Date) => evaluateBid(rules, auction(), bidOf(500_000), now);
+  const at = (now: Date) => evaluateBid({ ...rules, timing: [] }, auction(), bidOf(500_000), now);
   const ended = { accepted: false, code: 'AUCTION_ENDED', data: { endsAt } };
 
   test('accepts a bid one millisecond before the end', () => {

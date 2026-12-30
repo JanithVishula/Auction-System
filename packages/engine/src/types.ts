@@ -29,9 +29,11 @@ export type Rejection =
   | { code: 'ORGANISER_CANNOT_BID'; data: Record<string, never> }
   | { code: 'NOT_A_PARTICIPANT'; data: Record<string, never> }
   | { code: 'INVALID_AMOUNT'; data: Record<string, never> }
-  | { code: 'BID_TOO_LOW'; data: { minimum: number } };
+  | { code: 'BID_TOO_LOW'; data: { minimum: number } }
+  | { code: 'BID_ABOVE_BUY_NOW'; data: { buyNowPrice: number } };
 
 /** A change the server must save together with an accepted bid. */
-export type Effect = { type: 'set-price'; price: number };
+export type Effect =
+  { type: 'set-price'; price: number } | { type: 'extend'; endsAt: Date } | { type: 'end-now' };
 
 export type Decision = { accepted: true; effects: Effect[] } | ({ accepted: false } & Rejection);
