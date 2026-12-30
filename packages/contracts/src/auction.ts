@@ -33,6 +33,16 @@ const auctionStatusSchema = z.enum([
   'cancelled',
 ]);
 
+/** Something to fix. The path names the field, such as "rules.format.startPrice". */
+export const problemSchema = z.object({ path: z.string(), message: z.string() });
+
+export type Problem = z.infer<typeof problemSchema>;
+
+/** Response of GET /api/auctions/:id/check. The auction can be published if the list is empty. */
+export const auctionCheckSchema = z.object({ problems: z.array(problemSchema) });
+
+export type AuctionCheck = z.infer<typeof auctionCheckSchema>;
+
 const timeSchema = z.iso.datetime({ offset: true, error: 'Enter a date and time' });
 
 /** Body of POST /api/auctions. */
@@ -58,6 +68,18 @@ export const updateAuctionSchema = z
 
 export type UpdateAuction = z.infer<typeof updateAuctionSchema>;
 
+/** Body of POST /api/auctions/:id/cancel. Participants will see the reason. */
+export const cancelAuctionSchema = z.strictObject({
+  reason: z
+    .string('Enter a reason')
+    .trim()
+    .min(1, 'Enter a reason')
+    .max(500, 'Use at most 500 characters')
+    .regex(SEVERAL_LINES, BAD_CHARACTERS),
+});
+
+export type CancelAuction = z.infer<typeof cancelAuctionSchema>;
+
 /** One row of GET /api/me/auctions. */
 export const ownAuctionSummarySchema = z.object({
   id: z.uuid(),
@@ -75,6 +97,7 @@ export const ownAuctionSchema = ownAuctionSummarySchema.extend({
   description: z.string(),
   details: z.array(itemDetailSchema),
   rules: draftRuleSetSchema,
+  cancelReason: z.string().nullable(),
 });
 
 export type OwnAuction = z.infer<typeof ownAuctionSchema>;
