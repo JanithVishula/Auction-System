@@ -4,7 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import { HealthService } from './health/health.service.js';
 import { WorkerModule } from './worker.module.js';
 
-// The worker has no web address. It runs background jobs, and later the auction clock.
+// The worker has no web address. It runs background jobs and the auction clock.
 const app = await NestFactory.createApplicationContext(WorkerModule);
 app.enableShutdownHooks();
 

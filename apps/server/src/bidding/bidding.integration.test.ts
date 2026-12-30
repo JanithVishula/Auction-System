@@ -3,16 +3,17 @@ import {
   bidSchema,
   ownAuctionSchema,
   participationSchema,
-  publicAuctionSchema,
 } from '@auction/contracts';
-import { englishTemplate } from '@auction/engine';
 import { eq, sql } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { auctions, auditEvents, bids, participants, users } from '../database/schema.js';
 import { REDIS } from '../infrastructure/tokens.js';
+import { carSales, MINUTE } from '../testing/car-sale.js';
 import { failure, startTestApi, type TestApi } from '../testing/test-api.js';
 import { BID_LIMIT, HISTORY_SIZE } from './bidding.service.js';
+
+type Sales = ReturnType<typeof carSales>;
 
 let api: TestApi;
 let database: TestApi['database'];
@@ -20,6 +21,11 @@ let send: TestApi['send'];
 let ann: string;
 let ben: string;
 let cat: string;
+let publish: Sales['publish'];
+let moveTimes: Sales['moveTimes'];
+let join: Sales['join'];
+let bid: Sales['bid'];
+let view: Sales['view'];
 
 beforeAll(async () => {
   api = await startTestApi();
@@ -29,57 +35,13 @@ beforeAll(async () => {
     api.signedIn('ben@example.com'),
     api.signedIn('cat@example.com'),
   ]);
+  ({ publish, moveTimes, join, bid, view } = carSales(api, ann));
 });
 afterAll(() => api.close());
 beforeEach(async () => {
   await api.clearAuctions();
   await api.app.get<Redis>(REDIS).flushdb();
 });
-
-const MINUTE = 60_000;
-const inMinutes = (minutes: number) => new Date(Date.now() + minutes * MINUTE);
-
-interface Options {
-  buyNowPrice?: number;
-  reserve?: number;
-  startsIn?: number;
-  endsIn?: number;
-}
-
-/** Ann publishes a car from $5,000, with steps of $100. */
-async function publish({ buyNowPrice, reserve, startsIn = -60, endsIn = 60 }: Options = {}) {
-  const template = englishTemplate();
-  const rules = {
-    ...template,
-    format: {
-      ...template.format,
-      startPrice: 500_000,
-      minIncrease: 10_000,
-      buyNowPrice: buyNowPrice ?? null,
-    },
-    winners: { ...template.winners, reserve: reserve ?? null },
-  };
-  const draft = await send('POST', '/auctions', ann, { title: 'Toyota Corolla' });
-  const { id } = ownAuctionSchema.parse(draft.body);
-  await send('PATCH', `/auctions/${id}`, ann, { endAt: inMinutes(600), rules });
-  expect((await send('POST', `/auctions/${id}/publish`, ann)).status).toBe(200);
-  await moveTimes(id, startsIn, endsIn);
-  return id;
-}
-
-const moveTimes = (id: string, startsIn: number, endsIn: number) =>
-  database
-    .update(auctions)
-    .set({ startAt: inMinutes(startsIn), endAt: inMinutes(endsIn) })
-    .where(eq(auctions.id, id));
-
-const join = (id: string, cookie: string) => send('POST', `/auctions/${id}/join`, cookie);
-
-const bid = (id: string, cookie: string, amount: number, requestId = crypto.randomUUID()) =>
-  send('POST', `/auctions/${id}/bids`, cookie, { amount, requestId });
-
-const view = async (id: string) =>
-  publicAuctionSchema.parse((await send('GET', `/auctions/${id}`)).body);
 
 const history = async (id: string) =>
   bidHistorySchema.parse((await send('GET', `/auctions/${id}/bids`)).body);

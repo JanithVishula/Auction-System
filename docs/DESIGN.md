@@ -376,13 +376,15 @@ stateDiagram-v2
 Once a second, the `clock` module in the worker looks for auctions whose start or end time has passed. For each one it:
 
 1. locks the auction row and checks the state and time again, because a late bid may have extended it;
-2. opens the auction, or closes it and calculates the results;
+2. opens the auction, or closes it and calculates the results, moving straight on to Completed;
 3. saves the results, audit event and outbox rows in the same transaction;
 4. sends a live update after the commit.
 
 The step can safely run twice, because a finished auction no longer matches the search. After a restart, overdue auctions are found on the first check (NFR-REL-05). A bid is also checked against the end time directly, so a slow check never lets in a late bid (NFR-REL-04).
 
-With manual approval, step 2 stops at Closed.
+The clock needs only PostgreSQL, so auctions also open and close while Redis is down. An auction that cannot be processed is reported once and does not hold up the others.
+
+With manual approval, step 2 stops at Closed. Without it, an organiser cannot cancel after the end time, because the highest bidder has already won.
 
 ### 5.3 Live updates
 

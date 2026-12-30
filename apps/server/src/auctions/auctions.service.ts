@@ -137,7 +137,11 @@ export class AuctionsService {
   }
 
   cancel(organiserId: string, id: string, { reason }: CancelAuction): Promise<OwnAuction> {
-    return this.change(organiserId, id, async (tx, { auction: { status } }, now) => {
+    return this.change(organiserId, id, async (tx, { auction: { status, endAt } }, now) => {
+      // The highest bidder has won by then, even if the clock runs late.
+      if ((status === 'scheduled' || status === 'open') && endAt !== null && endAt <= now) {
+        throw conflict('CANNOT_CANCEL', 'An auction cannot be cancelled after it ends', status);
+      }
       if (status !== 'scheduled' && status !== 'open' && status !== 'closed') {
         throw conflict('CANNOT_CANCEL', `A ${status} auction cannot be cancelled`, status);
       }
