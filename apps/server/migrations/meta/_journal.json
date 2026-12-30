@@ -15,6 +15,13 @@
       "when": 1798613717088,
       "tag": "0001_auctions_and_items",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798614924173,
+      "tag": "0002_publishing_and_audit",
+      "breakpoints": true
     }
   ]
 }

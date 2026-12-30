@@ -125,10 +125,21 @@ export const auctions = pgTable(
     endAt: time('end_at'),
     /** May be incomplete while the auction is a draft. */
     rules: jsonb('rules').$type<DraftRuleSet>().notNull(),
+    cancelReason: text('cancel_reason'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (table) => [index('auctions_organiser_id_index').on(table.organiserId)],
+  (table) => [
+    index('auctions_organiser_id_index').on(table.organiserId),
+    check(
+      'auctions_published_times',
+      sql`${table.status} = 'draft' or coalesce(${table.startAt} <= ${table.endAt}, false)`,
+    ),
+    check(
+      'auctions_cancel_reason',
+      sql`(${table.status} = 'cancelled') = (${table.cancelReason} is not null)`,
+    ),
+  ],
 );
 
 /** What people bid on. For now, every auction has exactly one item. */
@@ -147,6 +158,26 @@ export const items = pgTable(
       .default(sql`'[]'::jsonb`),
   },
   (table) => [index('items_auction_id_index').on(table.auctionId)],
+);
+
+/**
+ * A permanent record of what happened to each published auction. A trigger in the
+ * migration refuses to change or delete rows.
+ */
+export const auditEvents = pgTable(
+  'audit_events',
+  {
+    id: id(),
+    auctionId: uuid('auction_id')
+      .notNull()
+      .references(() => auctions.id),
+    /** Who did it. Empty means the platform itself. */
+    actorId: uuid('actor_id').references(() => users.id),
+    type: text('type').notNull(),
+    data: jsonb('data').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [index('audit_events_auction_id_index').on(table.auctionId)],
 );
 
 /** Jobs saved with the change that caused them, waiting to be copied to Redis. */
