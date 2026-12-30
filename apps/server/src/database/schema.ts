@@ -134,6 +134,10 @@ export const auctions = pgTable(
   },
   (table) => [
     index('auctions_organiser_id_index').on(table.organiserId),
+    // For the clock, which looks every second. Finished auctions are left out.
+    index('auctions_running_index')
+      .on(table.endAt)
+      .where(sql`${table.status} in ('scheduled', 'open')`),
     check(
       'auctions_published_times',
       sql`${table.status} = 'draft' or coalesce(${table.startAt} <= ${table.endAt}, false)`,
@@ -228,6 +232,33 @@ export const bids = pgTable(
   (table) => [
     unique('bids_order').on(table.auctionId, table.seq),
     unique('bids_request').on(table.participantId, table.requestId),
+  ],
+);
+
+export const outcome = pgEnum('outcome', ['won', 'lost']);
+
+/** How the auction ended for each person with a bid. Saved once, when it closes. */
+export const results = pgTable(
+  'results',
+  {
+    id: id(),
+    itemId: uuid('item_id')
+      .notNull()
+      .references(() => items.id),
+    participantId: uuid('participant_id')
+      .notNull()
+      .references(() => participants.id),
+    outcome: outcome('outcome').notNull(),
+    /** What the winner pays. Empty for everyone else. */
+    price: bigint('price', { mode: 'number' }),
+    /** Names the rule that decided it, such as "OUTBID". */
+    reasonCode: text('reason_code').notNull(),
+    reasonData: jsonb('reason_data').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    unique('results_one_per_participant').on(table.itemId, table.participantId),
+    check('results_price', sql`(${table.outcome} = 'won') = (${table.price} is not null)`),
   ],
 );
 
