@@ -12,7 +12,8 @@ import { englishTemplate } from '@auction/engine';
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq } from 'drizzle-orm';
 import { currentTime } from '../database/current-time.js';
-import { auctions, auditEvents, items } from '../database/schema.js';
+import { recordEvent, type Transaction } from '../database/record-event.js';
+import { auctions, items } from '../database/schema.js';
 import { ApiError } from '../http/api-error.js';
 import type { Database } from '../infrastructure/database.js';
 import { DATABASE } from '../infrastructure/tokens.js';
@@ -26,7 +27,6 @@ import {
 } from './own-auction.js';
 
 export type OwnRow = { auction: AuctionRow; item: ItemRow; photos: Photo[] };
-export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 /** Undefined means "leave as it was", and null means "make empty". */
 const toDate = (time: string | null | undefined) =>
@@ -109,7 +109,7 @@ export class AuctionsService {
       }
       await apply(tx, before, now);
       await saveAuction(tx, id, { updatedAt: now });
-      if (status === 'scheduled') await record(tx, id, organiserId, now, 'changed', changes);
+      if (status === 'scheduled') await recordEvent(tx, id, organiserId, now, 'changed', changes);
     });
   }
 
@@ -125,7 +125,14 @@ export class AuctionsService {
         startAt: auction.startAt ?? now,
         updatedAt: now,
       });
-      await record(tx, id, organiserId, now, 'published', toOwnAuction(published, item, photos));
+      await recordEvent(
+        tx,
+        id,
+        organiserId,
+        now,
+        'published',
+        toOwnAuction(published, item, photos),
+      );
     });
   }
 
@@ -135,7 +142,7 @@ export class AuctionsService {
         throw conflict('CANNOT_CANCEL', `A ${status} auction cannot be cancelled`, status);
       }
       await saveAuction(tx, id, { status: 'cancelled', cancelReason: reason, updatedAt: now });
-      await record(tx, id, organiserId, now, 'cancelled', { reason, previousStatus: status });
+      await recordEvent(tx, id, organiserId, now, 'cancelled', { reason, previousStatus: status });
     });
   }
 
@@ -183,17 +190,6 @@ async function saveAuction(
   const [auction] = await tx.update(auctions).set(values).where(eq(auctions.id, id)).returning();
   if (!auction) throw new Error('The auction was not saved');
   return auction;
-}
-
-async function record(
-  tx: Transaction,
-  auctionId: string,
-  actorId: string,
-  createdAt: Date,
-  type: 'published' | 'changed' | 'cancelled',
-  data: object,
-): Promise<void> {
-  await tx.insert(auditEvents).values({ auctionId, actorId, createdAt, type, data });
 }
 
 function refuseProblems(problems: Problem[]): void {

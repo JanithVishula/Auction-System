@@ -100,6 +100,8 @@ export const ownAuctionSchema = ownAuctionSummarySchema.extend({
   details: z.array(itemDetailSchema),
   /** The first one is shown in lists. */
   photos: z.array(photoSchema),
+  /** The highest bid, or null before the first one. */
+  currentPrice: z.number().nullable(),
   rules: draftRuleSetSchema,
   cancelReason: z.string().nullable(),
 });

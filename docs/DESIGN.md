@@ -159,11 +159,11 @@ Better Auth manages its own session, credential and verification tables.
 | Table | Key columns | Notes |
 |---|---|---|
 | `users` | email, display_name, role, suspended_at | `role` is `user` or `admin` |
-| `auctions` | organiser_id, status, access, link_token, start_at, end_at, rules (JSON), cancel_reason, next_bid_seq, version, tie_seed | `rules` includes the currency. It may be incomplete in a draft and is locked at opening; `audit_events` records changes after publishing. `version` increases with every visible change |
-| `items` | auction_id, title, description, details (JSON), quantity, current_price, leading_bid_id | The last two are stored for speed and can be recalculated from `bids` |
+| `auctions` | organiser_id, status, access, link_token, start_at, end_at, rules (JSON), cancel_reason, version, tie_seed | `rules` includes the currency. It may be incomplete in a draft and is locked at opening; `audit_events` records changes after publishing. `version` increases with every visible change |
+| `items` | auction_id, title, description, details (JSON), quantity, current_price | The price is stored for speed and can be recalculated from `bids` |
 | `item_images` | item_id, position, width, height | Files are named after the row's ID, in a `small` and a `large` size |
 | `invitations` | auction_id, email, token_hash, field_values, status | Token is stored only as a hash |
-| `participants` | auction_id, user_id, alias, status | Alias is assigned on joining, such as "Bidder 7" |
+| `participants` | auction_id, user_id, number, status, joined_at | The number is given on joining, and others see it as "Bidder 7" |
 | `bids` | auction_id, item_id, participant_id, amount, seq, status, request_id, placed_at | `seq` gives an exact order within the auction |
 | `results` | item_id, participant_id, outcome, price, reason_code, reason_data | One row for every participant and item with a bid |
 | `notifications` | user_id, type, data, read_at | |
@@ -180,7 +180,7 @@ Better Auth manages its own session, credential and verification tables.
 - **Times are stored in UTC** and shown in the user's time zone (NFR-USA-04).
 - **Bids are append-only.** A database trigger blocks deletion and any change except `status`, which is `active`, `superseded` or `void`.
 - **Audit events cannot be changed.** A trigger blocks updates and deletion (FR-ADM-03).
-- **Unique constraints** prevent duplicates: (`auction_id`, `user_id`) for participants, (`participant_id`, `request_id`) for bids, and (`auction_id`, `seq`) for bid order.
+- **Unique constraints** prevent duplicates: (`auction_id`, `user_id`) and (`auction_id`, `number`) for participants, (`participant_id`, `request_id`) for bids, and (`auction_id`, `seq`) for bid order.
 - **Account deletion** replaces the name and email with an anonymous value. Bids keep only their alias. A user with an unfinished auction, or an active bid in one, must wait until it ends (FR-ACC-05).
 
 ## 4. Auction engine
@@ -351,6 +351,8 @@ Details that matter:
 - **Locking.** `SELECT ... FOR UPDATE` on the auction row makes bids in one auction run one at a time (NFR-REL-01). Closing, cancelling and removing a participant take the same lock first, which also prevents deadlocks between them.
 - **Time.** The deadline is checked with PostgreSQL's `clock_timestamp()` **after** the lock is obtained. `now()` would be wrong, because it returns the time the transaction started, before any wait. A bid that arrives just before the deadline but is still waiting when it passes is refused.
 - **Repeated requests.** The browser creates a request ID for each confirmed bid and reuses it when retrying (FR-BID-07). Reusing an ID with a different amount or item returns an error.
+- **Buy now.** A bid of the "buy now" price moves the end time to that moment, so no later bid is accepted. The clock then closes the auction like any other.
+- **Start time.** Bidding opens at the start time even if the clock has not marked the auction as open yet.
 - **Confirmation.** The bidder is told "accepted" only after the commit (NFR-REL-02).
 - **Sealed bids.** The audit event for a sealed bid says that a bid was made or rejected, but leaves out the amount.
 
@@ -424,9 +426,10 @@ All paths start with `/api`. Request and response types live in `packages/contra
 | `POST /auctions/:id/invitations` | Invite by email | Organiser |
 | `DELETE /invitations/:id` | Withdraw an invitation | Organiser |
 | `POST /auctions/:id/join` | Join | Verified user with access |
+| `GET /auctions/:id/participation` | Whether this user has joined, and their bidder number | Signed-in user with access |
 | `POST /participants/:id/remove` | Remove with a reason | Organiser |
-| `POST /items/:id/bids` | Place a bid | Participant |
-| `GET /items/:id/bids` | Bid history, with aliases | Anyone with access; sealed until closing |
+| `POST /auctions/:id/bids` | Place a bid | Participant |
+| `GET /auctions/:id/bids` | Bid history, with aliases | Anyone with access; sealed until closing |
 | `GET /auctions/:id/results` | Results allowed for this user | Organiser, participants |
 | `GET /me/dashboard` | Own auctions, bids, invitations and wins | Signed-in user |
 | `GET /me/notifications` | In-app notices | Signed-in user |

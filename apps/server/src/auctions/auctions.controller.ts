@@ -21,8 +21,12 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { CurrentUser, SignedInGuard, type User } from '../auth/signed-in.guard.js';
-import { ApiError } from '../http/api-error.js';
+import {
+  CurrentUser,
+  mustHaveConfirmedEmail,
+  SignedInGuard,
+  type User,
+} from '../auth/signed-in.guard.js';
 import { IdPipe, InputPipe } from '../http/pipes.js';
 import { AuctionsService } from './auctions.service.js';
 
@@ -37,13 +41,7 @@ export class AuctionsController {
     @CurrentUser() user: User,
     @Body(new InputPipe(createAuctionSchema)) body: CreateAuction,
   ): Promise<OwnAuction> {
-    if (!user.emailVerified) {
-      throw new ApiError(
-        HttpStatus.FORBIDDEN,
-        'EMAIL_NOT_CONFIRMED',
-        'Confirm your email address before creating an auction',
-      );
-    }
+    mustHaveConfirmedEmail(user, 'creating an auction');
     return this.auctions.create(user.id, body);
   }
 

@@ -29,6 +29,13 @@
       "when": 1798617472477,
       "tag": "0003_item_images",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798620707320,
+      "tag": "0004_bidding",
+      "breakpoints": true
     }
   ]
 }

@@ -35,6 +35,15 @@ export class SignedInGuard implements CanActivate {
   }
 }
 
+export function mustHaveConfirmedEmail(user: User, before: string): void {
+  if (user.emailVerified) return;
+  throw new ApiError(
+    HttpStatus.FORBIDDEN,
+    'EMAIL_NOT_CONFIRMED',
+    `Confirm your email address before ${before}`,
+  );
+}
+
 /** The signed-in user. Only works on routes that use SignedInGuard. */
 export const CurrentUser = createParamDecorator((_: unknown, context: ExecutionContext): User => {
   const { user } = context.switchToHttp().getRequest<SignedInRequest>();

@@ -24,6 +24,7 @@ export const toOwnAuction = (
   description: item.description,
   details: item.details,
   photos: [...photos],
+  currentPrice: item.currentPrice,
   rules: auction.rules,
   cancelReason: auction.cancelReason,
 });

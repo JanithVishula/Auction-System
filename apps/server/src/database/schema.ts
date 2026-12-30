@@ -2,6 +2,7 @@ import type { ItemDetail } from '@auction/contracts';
 import type { DraftRuleSet } from '@auction/engine';
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   check,
   index,
@@ -11,6 +12,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -157,6 +159,8 @@ export const items = pgTable(
       .$type<ItemDetail[]>()
       .notNull()
       .default(sql`'[]'::jsonb`),
+    /** The highest bid. Stored for speed; it can always be worked out again from `bids`. */
+    currentPrice: bigint('current_price', { mode: 'number' }),
   },
   (table) => [index('items_auction_id_index').on(table.auctionId)],
 );
@@ -176,6 +180,55 @@ export const itemImages = pgTable(
     createdAt: createdAt(),
   },
   (table) => [index('item_images_item_id_index').on(table.itemId)],
+);
+
+/** People who have joined an auction. */
+export const participants = pgTable(
+  'participants',
+  {
+    id: id(),
+    auctionId: uuid('auction_id')
+      .notNull()
+      .references(() => auctions.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    /** Shown to others as "Bidder 7", instead of a name. */
+    number: integer('number').notNull(),
+    joinedAt: time('joined_at').notNull(),
+  },
+  (table) => [
+    unique('participants_one_per_user').on(table.auctionId, table.userId),
+    unique('participants_number').on(table.auctionId, table.number),
+  ],
+);
+
+/** Every accepted bid. A trigger in the migration refuses to change or delete rows. */
+export const bids = pgTable(
+  'bids',
+  {
+    id: id(),
+    auctionId: uuid('auction_id')
+      .notNull()
+      .references(() => auctions.id),
+    itemId: uuid('item_id')
+      .notNull()
+      .references(() => items.id),
+    participantId: uuid('participant_id')
+      .notNull()
+      .references(() => participants.id),
+    /** Money in its smallest unit, such as cents. Too large for a normal integer column. */
+    amount: bigint('amount', { mode: 'number' }).notNull(),
+    /** The exact order within the auction: 1, 2, 3 and so on. */
+    seq: integer('seq').notNull(),
+    /** Chosen by the browser, so that sending a bid twice does not place it twice. */
+    requestId: uuid('request_id').notNull(),
+    placedAt: time('placed_at').notNull(),
+  },
+  (table) => [
+    unique('bids_order').on(table.auctionId, table.seq),
+    unique('bids_request').on(table.participantId, table.requestId),
+  ],
 );
 
 /**

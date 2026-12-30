@@ -1,3 +1,4 @@
+import { minimumBid, reserveMet } from '@auction/engine';
 import { z } from 'zod';
 import {
   itemDetailSchema,
@@ -41,6 +42,8 @@ export const auctionListingSchema = z.object({
   endAt: timeSchema,
   currency: z.string(),
   startPrice: z.number(),
+  /** The highest bid, or null before the first one. */
+  currentPrice: z.number().nullable(),
   /** The first photo. */
   photo: photoSchema.nullable(),
   buyNowPrice: z.number().nullable(),
@@ -61,8 +64,12 @@ export const publicAuctionSchema = auctionListingSchema.extend({
   photos: z.array(photoSchema),
   organiserName: z.string(),
   minIncrease: z.number(),
+  /** The lowest amount that the next bid may have. */
+  minimumBid: z.number(),
   /** Only whether there is one. The amount is secret. */
   hasReserve: z.boolean(),
+  /** Always true once there is a bid and no reserve. */
+  reserveMet: z.boolean(),
   /** A bid this close to the end extends the auction. Null means that it never moves. */
   lateBidSeconds: z.number().nullable(),
   cancelReason: z.string().nullable(),
@@ -73,7 +80,8 @@ export type PublicAuction = z.infer<typeof publicAuctionSchema>;
 /** Picks what is public, field by field, so that a new secret cannot slip through. */
 export function toPublicAuction(own: OwnAuction, organiserName: string, now: Date): PublicAuction {
   const { currency, format, timing, winners } = own.rules;
-  if (format.startPrice === null || format.minIncrease === null || own.endAt === null) {
+  const { startPrice, minIncrease, buyNowPrice } = format;
+  if (startPrice === null || minIncrease === null || own.endAt === null) {
     throw new Error('An incomplete auction cannot be shown');
   }
   return {
@@ -83,15 +91,18 @@ export function toPublicAuction(own: OwnAuction, organiserName: string, now: Dat
     startAt: own.startAt ?? now.toISOString(),
     endAt: own.endAt,
     currency: currency.code,
-    startPrice: format.startPrice,
-    buyNowPrice: format.buyNowPrice,
+    startPrice,
+    currentPrice: own.currentPrice,
+    buyNowPrice,
     description: own.description,
     details: own.details,
     photo: own.photos[0] ?? null,
     photos: own.photos,
     organiserName,
-    minIncrease: format.minIncrease,
+    minIncrease,
+    minimumBid: minimumBid({ startPrice, minIncrease, buyNowPrice }, own.currentPrice),
     hasReserve: winners.reserve !== null,
+    reserveMet: reserveMet(winners, own.currentPrice),
     lateBidSeconds: timing.length ? Math.max(...timing.map((block) => block.windowSeconds)) : null,
     cancelReason: own.cancelReason,
   };
