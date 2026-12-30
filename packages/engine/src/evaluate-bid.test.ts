@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { evaluateBid } from './evaluate-bid.js';
 import type { RuleSet } from './rules.js';
 import { carSale } from './testing/car-sale.js';
+import { randomNumbers } from './testing/random.js';
 import type { AuctionState, AuctionStatus, Bid, NewBid } from './types.js';
 
 const rules = carSale();
@@ -178,15 +179,6 @@ describe('fixed checks', () => {
     },
   );
 });
-
-// Small repeatable generator, so a failure can be reproduced from its seed.
-function randomNumbers(seed: number) {
-  let value = seed;
-  return (max: number) => {
-    value = (value * 48_271) % 2_147_483_647;
-    return value % max;
-  };
-}
 
 test('random bids never break the price rules', () => {
   let acceptedCount = 0;

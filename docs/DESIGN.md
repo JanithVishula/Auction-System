@@ -194,14 +194,16 @@ evaluateBid(rules, state, bid, now):
     | { accepted: true;  effects: Effect[] }
     | { accepted: false; code: string; data: object }
 
-closeAuction(rules, state, seed): Result[]
+closeAuction(rules, bids): Result[]
 
 checkRules(rules, items, fields): Problem[]
 
 describeRules(rules): string[]
 ```
 
-`state` contains the items, bids and participant data that the rules need. `now` and `seed` are passed in, so the same input always gives the same output (NFR-REL-03).
+`state` contains the items, bids and participant data that the rules need. `now` is passed in, so the same input always gives the same output (NFR-REL-03). In R2, `closeAuction` also receives a `seed` for random tie-breaks.
+
+`closeAuction` returns one result for each participant with an active bid. The caller must first check that the auction has ended.
 
 ### 4.2 How rules are structured
 
@@ -220,7 +222,7 @@ Every rule set fills a fixed group of slots. This prevents meaningless combinati
 
 The English template fills these slots with defaults, so a car seller sees only a short form (FR-AUC-02).
 
-Example rule set for the car sale:
+Example rule set for the car sale. In R1, only the slots that offer a choice are stored: `currency`, `format`, `timing` and `winners`. The others are added in build step 8:
 
 ```json
 {
@@ -289,7 +291,7 @@ A condition has a moment, a test and one action:
 
 ### 4.5 Choosing winners
 
-**English auction (R1).** The highest active bid wins if it meets the reserve. Otherwise there is no winner. Each accepted bid must be higher than the last, so ties cannot occur.
+**English auction (R1).** The highest active bid wins if it meets the reserve. Otherwise there is no winner. Every bidder's result has a reason: `HIGHEST_BID` or `BOUGHT_NOW` for the winner, and `OUTBID` or `RESERVE_NOT_MET` for the others. The reserve amount is never part of a result. Each accepted bid must be higher than the last, so ties cannot occur.
 
 **Several items and winners (R2).** The proposed default is *highest bid first*:
 

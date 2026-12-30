@@ -36,4 +36,14 @@ export type Rejection =
 export type Effect =
   { type: 'set-price'; price: number } | { type: 'extend'; endsAt: Date } | { type: 'end-now' };
 
+/**
+ * One participant's final result. The website turns the code and data into a message.
+ * Losing results are shown to participants, so they never contain the reserve price.
+ */
+export type Result = { participantId: string } & (
+  | { outcome: 'won'; price: number; code: 'HIGHEST_BID' | 'BOUGHT_NOW' }
+  | { outcome: 'lost'; code: 'OUTBID'; data: { winningBid: number } }
+  | { outcome: 'lost'; code: 'RESERVE_NOT_MET' }
+);
+
 export type Decision = { accepted: true; effects: Effect[] } | ({ accepted: false } & Rejection);
