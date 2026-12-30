@@ -33,7 +33,7 @@ test('register, confirm the address, change the name and sign out', async ({ pag
   const longName = 'W'.repeat(50);
   await page.getByLabel('Display name').fill(longName);
   await main(page).getByRole('button', { name: 'Save name' }).click();
-  await expect(page.getByText('Saved')).toBeVisible();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await expect(page.getByRole('banner').getByRole('link', { name: longName })).toBeVisible();
   await checkPage(page);
 

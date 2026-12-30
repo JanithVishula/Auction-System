@@ -76,7 +76,7 @@ test('create, publish, find and cancel an auction', async ({ page, browser }) =>
   await page.getByLabel('Reserve price').fill('6543.21');
   await page.getByLabel('End', { exact: true }).fill(inDays(7));
   await button(page, 'Save draft').click();
-  await expect(page.getByText('Saved')).toBeVisible();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
 
   // Photos are saved at once, without losing what is typed in the form.
   await page.getByLabel('Description').fill('One owner.\nServiced every year. Blue.');
@@ -139,6 +139,92 @@ test('create, publish, find and cancel an auction', async ({ page, browser }) =>
   await checkPage(visitor);
 });
 
+test('join an auction, bid and buy', async ({ page, browser }) => {
+  const bidderEmail = `${randomUUID()}@example.com`;
+  try {
+    await confirmEmail(page);
+    await createDraft(page);
+    await fillRequired(page);
+    await page.getByLabel('Buy now price').fill('8000');
+    await button(page, 'Review and publish').click();
+    await button(page, 'Publish').click();
+    await expect(page.getByText('This is your auction, so you cannot bid.')).toBeVisible();
+    const { pathname } = new URL(page.url());
+
+    // Signing in leads back to the auction.
+    const context = await browser.newContext();
+    const bidder = await context.newPage();
+    await register(bidder, bidderEmail, 'Ben Silva');
+    await bidder.goto(await linkFrom(bidderEmail, 'Confirm your email address'));
+    await expect(heading(bidder, 'Email address confirmed')).toBeVisible();
+    await bidder.goto(pathname);
+    await checkPage(bidder);
+    await main(bidder).getByRole('link', { name: 'Sign in to bid' }).click();
+    await signIn(bidder, bidderEmail);
+    await expect(heading(bidder, title)).toBeVisible();
+    await checkPage(bidder);
+    await button(bidder, 'Join this auction').click();
+    await expect(bidder.getByText('You are Bidder 1.')).toBeFocused();
+
+    // A second tab, which will not know about the bid made in the first.
+    const oldTab = await context.newPage();
+    await oldTab.goto(pathname);
+    await button(oldTab, 'Use $5,000.00').click();
+    await expect(oldTab.getByLabel('Your bid')).toBeFocused();
+
+    await button(bidder, 'Continue').click();
+    await expect(bidder.getByText('Enter an amount, such as 5,000 or 99.50')).toBeVisible();
+    await bidder.getByLabel('Your bid').fill('4,999.99');
+    await button(bidder, 'Continue').click();
+    await expect(bidder.getByText('Bid at least $5,000.00')).toBeVisible();
+    await checkPage(bidder);
+    await bidder.getByLabel('Your bid').fill('5,000');
+    await button(bidder, 'Continue').click();
+    await expect(bidder.getByRole('heading', { name: 'Bid $5,000.00?' })).toBeFocused();
+    await checkPage(bidder);
+
+    // The answer to the first try gets lost, although the bid arrived.
+    await bidder.route(
+      '**/bids',
+      async (route) => {
+        await route.fetch();
+        await route.abort();
+      },
+      { times: 1 },
+    );
+    await button(bidder, 'Confirm bid').click();
+    await expect(bidder.getByText('The server did not answer properly.')).toBeVisible();
+    await button(bidder, 'Try again').click();
+    await expect(bidder.getByText('Your bid of $5,000.00 was accepted.')).toBeVisible();
+    await expect(bidder.getByText('You have the highest bid.')).toBeVisible();
+    await expect(bidder.getByLabel('Your bid')).toBeFocused();
+    await expect(bidder.getByText('At least $5,100.00')).toBeVisible();
+    const bids = bidder.getByRole('region', { name: 'Bids' }).getByRole('listitem');
+    await expect(bids).toHaveCount(1);
+    await checkPage(bidder);
+
+    await button(oldTab, 'Continue').click();
+    await button(oldTab, 'Confirm bid').click();
+    await expect(oldTab.getByText('The minimum bid is now $5,100.00.')).toBeVisible();
+    await expect(oldTab.getByText('At least $5,100.00')).toBeVisible();
+    await expect(oldTab.getByLabel('Your bid')).toBeFocused();
+
+    await button(bidder, 'Buy now for $8,000.00').click();
+    await button(bidder, 'Confirm and buy').click();
+    await expect(bidder.getByRole('heading', { name: 'Bidding has ended' })).toBeFocused();
+    await expect(bidder.getByText('You made the highest bid.')).toBeVisible();
+    await expect(bids).toHaveCount(2);
+    await checkPage(bidder);
+
+    // Others see a number, never a name.
+    await page.reload();
+    await expect(page.getByText('Bidder 1')).toHaveCount(2);
+    expect(await page.content()).not.toContain('Ben Silva');
+  } finally {
+    await deleteEmailsTo(bidderEmail);
+  }
+});
+
 test('change a scheduled auction', async ({ page }) => {
   await confirmEmail(page);
   await createDraft(page);
@@ -157,7 +243,7 @@ test('change a scheduled auction', async ({ page }) => {
   await page.getByLabel('Start', { exact: true }).fill(inDays(3));
   await page.getByLabel('Minimum increase').fill('250');
   await button(page, 'Save changes').click();
-  await expect(page.getByText('Saved')).toBeVisible();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'See the public page' }).click();
   await expect(page.getByText('$250.00')).toBeVisible();
 
