@@ -43,28 +43,29 @@ export const auctionCheckSchema = z.object({ problems: z.array(problemSchema) })
 
 export type AuctionCheck = z.infer<typeof auctionCheckSchema>;
 
-const timeSchema = z.iso.datetime({ offset: true, error: 'Enter a date and time' });
+export const timeSchema = z.iso.datetime({ offset: true, error: 'Enter a date and time' });
 
 /** Body of POST /api/auctions. */
 export const createAuctionSchema = z.strictObject({ title: titleSchema });
 
 export type CreateAuction = z.infer<typeof createAuctionSchema>;
 
+/** Everything an organiser can set. */
+export const auctionSettingsSchema = z.strictObject({
+  title: titleSchema,
+  description: z
+    .string('Enter a description')
+    .trim()
+    .max(5000, 'Use at most 5000 characters')
+    .regex(SEVERAL_LINES, BAD_CHARACTERS),
+  details: z.array(itemDetailSchema).max(30, 'Use at most 30 details'),
+  startAt: timeSchema.nullable(),
+  endAt: timeSchema.nullable(),
+  rules: draftRuleSetSchema,
+});
+
 /** Body of PATCH /api/auctions/:id. Anything left out stays as it was. */
-export const updateAuctionSchema = z
-  .strictObject({
-    title: titleSchema,
-    description: z
-      .string('Enter a description')
-      .trim()
-      .max(5000, 'Use at most 5000 characters')
-      .regex(SEVERAL_LINES, BAD_CHARACTERS),
-    details: z.array(itemDetailSchema).max(30, 'Use at most 30 details'),
-    startAt: timeSchema.nullable(),
-    endAt: timeSchema.nullable(),
-    rules: draftRuleSetSchema,
-  })
-  .partial();
+export const updateAuctionSchema = auctionSettingsSchema.partial();
 
 export type UpdateAuction = z.infer<typeof updateAuctionSchema>;
 

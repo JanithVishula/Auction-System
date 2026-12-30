@@ -1,4 +1,10 @@
-import { ownAuctionSchema, ownAuctionSummarySchema, type OwnAuction } from '@auction/contracts';
+import {
+  auctionPageSchema,
+  ownAuctionSchema,
+  ownAuctionSummarySchema,
+  publicAuctionSchema,
+  type OwnAuction,
+} from '@auction/contracts';
 import { englishTemplate } from '@auction/engine';
 import type { INestApplication } from '@nestjs/common';
 import { eq, sql } from 'drizzle-orm';
@@ -348,6 +354,110 @@ it('keeps a record that cannot be changed or deleted', async () => {
   await expect(database.delete(auditEvents)).rejects.toMatchObject(refused);
   await expect(database.delete(auctions)).rejects.toThrow();
   expect(await history()).toEqual(before);
+});
+
+describe('what everyone can see', () => {
+  /** Publishes an auction, then moves its times relative to now. */
+  async function publish(title: string, start: number, end: number, changes: object = {}) {
+    const { id } = await readyDraft();
+    await send('PATCH', `/auctions/${id}`, ann, { title, ...changes });
+    await send('POST', `/auctions/${id}/publish`, ann);
+    const [startAt, endAt] = [new Date(inHours(start)), new Date(inHours(end))];
+    await database.update(auctions).set({ startAt, endAt }).where(eq(auctions.id, id));
+    return id;
+  }
+
+  async function browse(query = '') {
+    const { status, body } = await send('GET', `/auctions?${query}`);
+    expect(status).toBe(200);
+    const { auctions: found, hasMore } = auctionPageSchema.parse(body);
+    return { titles: found.map((auction) => auction.title), hasMore, found };
+  }
+
+  it('hides drafts completely', async () => {
+    const { id } = await readyDraft();
+    for (const phase of ['open', 'scheduled', 'ended']) {
+      expect((await browse(`phase=${phase}`)).titles).toEqual([]);
+    }
+    expect(await send('GET', `/auctions/${id}`, ann)).toMatchObject(failure(404, 'NOT_FOUND'));
+    expect(await send('GET', '/auctions/nonsense')).toMatchObject(failure(404, 'NOT_FOUND'));
+  });
+
+  it('never reveals the reserve price or who the organiser is beyond their name', async () => {
+    const reserve = 734_561;
+    const rules = { ...completeRules, winners: { ...completeRules.winners, reserve } };
+    const id = await publish('Car', -1, 1, { rules, details: [{ name: 'Year', value: '2019' }] });
+    const { body } = await send('GET', `/auctions/${id}`);
+    expect(body).toEqual(publicAuctionSchema.strict().parse(body));
+    expect(body).toMatchObject({
+      phase: 'open',
+      organiserName: 'Someone',
+      startPrice: 500_000,
+      minIncrease: 10_000,
+      hasReserve: true,
+      lateBidSeconds: 120,
+      details: [{ name: 'Year', value: '2019' }],
+    });
+    const { found } = await browse();
+    const everything = JSON.stringify([body, found]);
+    expect(everything).not.toContain(String(reserve));
+    expect(everything).not.toContain('ann@example.com');
+  });
+
+  it('sorts auctions into phases by the clock, most urgent first', async () => {
+    await publish('Ends later', -1, 5);
+    await publish('Ends soon', -1, 1);
+    await publish('Starts later', 5, 9);
+    await publish('Starts soon', 1, 9);
+    await publish('Ended long ago', -9, -5);
+    await publish('Just ended', -9, -1);
+    const cancelled = await publish('Cancelled', -1, 2);
+    await send('POST', `/auctions/${cancelled}/cancel`, ann, { reason: 'Sold' });
+
+    expect((await browse()).titles).toEqual(['Ends soon', 'Ends later']);
+    expect((await browse('phase=scheduled')).titles).toEqual(['Starts soon', 'Starts later']);
+    const ended = await browse('phase=ended');
+    expect(ended.titles).toEqual(['Cancelled', 'Just ended', 'Ended long ago']);
+    expect(ended.found.map((auction) => auction.phase)).toEqual(['cancelled', 'ended', 'ended']);
+    expect((await send('GET', `/auctions/${cancelled}`)).body).toMatchObject({
+      cancelReason: 'Sold',
+    });
+  });
+
+  it('finds every word, in any order, and treats symbols as plain text', async () => {
+    await publish('Toyota Corolla', -1, 1, { description: 'Blue, one owner' });
+    await publish('Toyota Yaris', -1, 2, { description: '100% electric_blue' });
+    const search = async (q: string) => (await browse(`q=${encodeURIComponent(q)}`)).titles;
+    expect(await search('toyota')).toEqual(['Toyota Corolla', 'Toyota Yaris']);
+    expect(await search('  BLUE corolla ')).toEqual(['Toyota Corolla']);
+    expect(await search('%')).toEqual(['Toyota Yaris']);
+    expect(await search('_')).toEqual(['Toyota Yaris']);
+    expect(await search('\\')).toEqual([]);
+    expect(await search("' or 1=1 --")).toEqual([]);
+  });
+
+  it('shows 20 at a time', async () => {
+    const id = await publish('Car', -1, 1);
+    const [row] = await database.select().from(auctions).where(eq(auctions.id, id));
+    if (!row) throw new Error('No auction');
+    for (let i = 0; i < 20; i++) {
+      const copy = { ...row, id: undefined, endAt: new Date(inHours(2)) };
+      const [saved] = await database.insert(auctions).values(copy).returning();
+      if (saved) await database.insert(items).values({ auctionId: saved.id, title: `Car ${i}` });
+    }
+    const [first, second] = [await browse(), await browse('page=2')];
+    expect([first.titles.length, first.hasMore]).toEqual([20, true]);
+    expect([second.titles.length, second.hasMore]).toEqual([1, false]);
+    expect(new Set([...first.titles, ...second.titles]).size).toBe(21);
+  });
+
+  it.each(['page=0', 'page=x', 'phase=draft', `q=${'x'.repeat(101)}`])(
+    'refuses the query %s',
+    async (query) => {
+      const reply = await send('GET', `/auctions?${query}`);
+      expect(reply).toMatchObject(failure(400, 'INVALID_INPUT'));
+    },
+  );
 });
 
 describe('access', () => {

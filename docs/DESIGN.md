@@ -411,7 +411,7 @@ All paths start with `/api`. Request and response types live in `packages/contra
 | `POST /auctions` | Create a draft | Verified user |
 | `GET /me/auctions` | List own auctions | Signed-in user |
 | `GET /me/auctions/:id` | Own auction with every setting, including the reserve price | Organiser |
-| `GET /auctions/:id` | Public view: details, current state and server time | Anyone with access |
+| `GET /auctions/:id` | Public view, without the reserve amount: details, current state and server time | Anyone with access |
 | `PATCH /auctions/:id` | Edit a draft or scheduled auction | Organiser |
 | `POST /auctions/:id/items` | Add an item | Organiser |
 | `POST /items/:id/images` | Upload a photo | Organiser |

@@ -23,7 +23,7 @@ import {
 } from '@nestjs/common';
 import { CurrentUser, SignedInGuard, type User } from '../auth/signed-in.guard.js';
 import { ApiError } from '../http/api-error.js';
-import { BodyPipe, IdPipe } from '../http/pipes.js';
+import { IdPipe, InputPipe } from '../http/pipes.js';
 import { AuctionsService } from './auctions.service.js';
 
 /** What organisers do with their own auctions. */
@@ -35,7 +35,7 @@ export class AuctionsController {
   @Post('auctions')
   create(
     @CurrentUser() user: User,
-    @Body(new BodyPipe(createAuctionSchema)) body: CreateAuction,
+    @Body(new InputPipe(createAuctionSchema)) body: CreateAuction,
   ): Promise<OwnAuction> {
     if (!user.emailVerified) {
       throw new ApiError(
@@ -51,7 +51,7 @@ export class AuctionsController {
   update(
     @CurrentUser() user: User,
     @Param('id', new IdPipe()) id: string,
-    @Body(new BodyPipe(updateAuctionSchema)) body: UpdateAuction,
+    @Body(new InputPipe(updateAuctionSchema)) body: UpdateAuction,
   ): Promise<OwnAuction> {
     return this.auctions.update(user.id, id, body);
   }
@@ -72,7 +72,7 @@ export class AuctionsController {
   cancel(
     @CurrentUser() user: User,
     @Param('id', new IdPipe()) id: string,
-    @Body(new BodyPipe(cancelAuctionSchema)) body: CancelAuction,
+    @Body(new InputPipe(cancelAuctionSchema)) body: CancelAuction,
   ): Promise<OwnAuction> {
     return this.auctions.cancel(user.id, id, body);
   }

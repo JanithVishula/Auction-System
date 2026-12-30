@@ -9,34 +9,17 @@ import type {
 } from '@auction/contracts';
 import { englishTemplate } from '@auction/engine';
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
+import { currentTime } from '../database/current-time.js';
 import { auctions, auditEvents, items } from '../database/schema.js';
 import { ApiError } from '../http/api-error.js';
 import type { Database } from '../infrastructure/database.js';
 import { DATABASE } from '../infrastructure/tokens.js';
 import { checkAuction } from './check-auction.js';
+import { toOwnAuction, toSummary, type AuctionRow, type ItemRow } from './own-auction.js';
 
-type AuctionRow = typeof auctions.$inferSelect;
-type ItemRow = typeof items.$inferSelect;
 type OwnRow = { auction: AuctionRow; item: ItemRow };
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
-
-const toSummary = (auction: AuctionRow, item: ItemRow): OwnAuctionSummary => ({
-  id: auction.id,
-  status: auction.status,
-  title: item.title,
-  startAt: auction.startAt?.toISOString() ?? null,
-  endAt: auction.endAt?.toISOString() ?? null,
-  updatedAt: auction.updatedAt.toISOString(),
-});
-
-const toOwnAuction = (auction: AuctionRow, item: ItemRow): OwnAuction => ({
-  ...toSummary(auction, item),
-  description: item.description,
-  details: item.details,
-  rules: auction.rules,
-  cancelReason: auction.cancelReason,
-});
 
 /** Undefined means "leave as it was", and null means "make empty". */
 const toDate = (time: string | null | undefined) =>
@@ -192,15 +175,6 @@ async function record(
   data: object,
 ): Promise<void> {
   await tx.insert(auditEvents).values({ auctionId, actorId, createdAt, type, data });
-}
-
-/** PostgreSQL's clock, so that the API and the worker always agree on the time. */
-async function currentTime(database: Database | Transaction): Promise<Date> {
-  const { rows } = await database.execute<{ ms: number }>(
-    sql`select (extract(epoch from clock_timestamp()) * 1000)::float8 as ms`,
-  );
-  if (!rows[0]) throw new Error('PostgreSQL did not return the time');
-  return new Date(rows[0].ms);
 }
 
 function refuseProblems(problems: Problem[]): void {
