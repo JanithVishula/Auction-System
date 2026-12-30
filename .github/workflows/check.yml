@@ -1,4 +1,4 @@
-# Runs the same checks as `npm run check`, then builds everything.
+# Runs the same checks as `npm run check`, builds everything, and runs the slower tests.
 name: Check
 
 on:
@@ -27,3 +27,20 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run build
+
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Create .env with a random password and secret
+        run: sed "s/change-me/$(openssl rand -hex 32)/" .env.example > .env
+      - run: npm run services:up
+      - run: npm run test:integration
+      # Uses the Chrome that GitHub's runners already have.
+      - run: npm run test:e2e
