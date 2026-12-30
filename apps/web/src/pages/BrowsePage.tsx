@@ -1,10 +1,15 @@
-import { auctionPageSchema, photoUrl, PHASE_FILTERS, type AuctionPage } from '@auction/contracts';
+import {
+  auctionPageSchema,
+  formatMoney,
+  photoUrl,
+  PHASE_FILTERS,
+  type AuctionPage,
+} from '@auction/contracts';
 import type { SubmitEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useData } from '../api.js';
 import { Button, Field, Problem, TextLink } from '../components/controls.js';
 import { Page } from '../components/Page.js';
-import { formatMoney } from '../money.js';
 import { formatTime } from '../time.js';
 
 type Listing = AuctionPage['auctions'][number];
@@ -105,8 +110,12 @@ export function BrowsePage() {
                 </div>
               </div>
               <p>
-                <span className="text-ink-soft">Start price </span>
-                <strong>{formatMoney(auction.startPrice, auction.currency)}</strong>
+                <span className="text-ink-soft">
+                  {auction.currentPrice === null ? 'Start price' : 'Highest bid'}{' '}
+                </span>
+                <strong>
+                  {formatMoney(auction.currentPrice ?? auction.startPrice, auction.currency)}
+                </strong>
               </p>
             </li>
           ))}

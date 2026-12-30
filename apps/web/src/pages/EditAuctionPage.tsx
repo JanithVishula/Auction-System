@@ -1,4 +1,4 @@
-import { ownAuctionSchema, phaseOf, toPublicAuction } from '@auction/contracts';
+import { formatMoney, ownAuctionSchema, phaseOf, toPublicAuction } from '@auction/contracts';
 import { useParams } from 'react-router';
 import { useData } from '../api.js';
 import { AuctionForm } from '../auctions/AuctionForm.js';
@@ -10,7 +10,6 @@ import { Loading } from '../components/access.js';
 import { TextLink } from '../components/controls.js';
 import { LoadFailure } from '../components/LoadFailure.js';
 import { Page } from '../components/Page.js';
-import { formatMoney } from '../money.js';
 
 /** Where an organiser changes, publishes or cancels one of their auctions. */
 export function EditAuctionPage() {

@@ -1,7 +1,6 @@
-import type { PublicAuction } from '@auction/contracts';
+import { formatMoney, type PublicAuction } from '@auction/contracts';
 import type { ReactNode } from 'react';
 import { Paddle } from '../components/Paddle.js';
-import { formatMoney } from '../money.js';
 import { formatSeconds, formatTime } from '../time.js';
 import { Gallery } from './Gallery.js';
 
@@ -33,21 +32,36 @@ function when({ phase, startAt, endAt }: PublicAuction): string {
 /** "LKR 5,000.00" becomes "LKR 5,000", with a normal space so that it can use two lines. */
 const forPaddle = (price: string) => price.replace(/\.0+$/, '').replace(/\s/g, ' ');
 
+interface AuctionViewProps {
+  auction: PublicAuction;
+  /** Shown below the price, such as the bid form. */
+  children?: ReactNode;
+}
+
 /** An auction as visitors see it. Organisers get the same view as a preview. */
-export function AuctionView({ auction }: { auction: PublicAuction }) {
+export function AuctionView({ auction, children }: AuctionViewProps) {
   const money = (amount: number) => formatMoney(amount, auction.currency);
   const startPrice = money(auction.startPrice);
+  const price = auction.currentPrice === null ? startPrice : money(auction.currentPrice);
 
   return (
     <div className="flex flex-col gap-10 md:flex-row md:justify-between">
       <div className="min-w-0 max-w-prose grow space-y-8">
         <div className="space-y-2">
           <p className="text-lg font-semibold">{when(auction)}</p>
+          <p>
+            {auction.currentPrice === null ? 'Start price' : 'Highest bid'} <strong>{price}</strong>
+            {auction.currentPrice !== null &&
+              auction.hasReserve &&
+              (auction.reserveMet ? ' (reserve price met)' : ' (reserve price not met yet)')}
+          </p>
           {auction.cancelReason && (
             <p className="wrap-anywhere whitespace-pre-line">Reason: {auction.cancelReason}</p>
           )}
           <p className="text-ink-soft wrap-anywhere">Run by {auction.organiserName}</p>
         </div>
+
+        {children}
 
         <Gallery photos={auction.photos} title={auction.title} />
 
@@ -98,7 +112,7 @@ export function AuctionView({ auction }: { auction: PublicAuction }) {
         </Section>
       </div>
       <div className="hidden shrink-0 p-4 md:block">
-        <Paddle name={forPaddle(startPrice)} raised={auction.phase === 'open'} />
+        <Paddle name={forPaddle(price)} raised={auction.phase === 'open'} />
       </div>
     </div>
   );

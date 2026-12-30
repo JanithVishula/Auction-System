@@ -1,5 +1,5 @@
 import { useId, useState, type ComponentProps, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, type LinkProps } from 'react-router';
 
 const BUTTON = 'min-h-11 rounded-lg px-5 py-2.5 font-semibold aria-disabled:opacity-60';
 const PRIMARY = `${BUTTON} bg-ink text-white hover:bg-ink-soft`;
@@ -22,9 +22,9 @@ export function Button({ secondary = false, pending = false, ...props }: ButtonP
   );
 }
 
-export function ButtonLink({ to, children }: { to: string; children: ReactNode }) {
+export function ButtonLink({ children, ...props }: Pick<LinkProps, 'to' | 'state' | 'children'>) {
   return (
-    <Link to={to} className={`${PRIMARY} inline-block`}>
+    <Link {...props} className={`${PRIMARY} inline-block`}>
       {children}
     </Link>
   );

@@ -2,6 +2,7 @@ import {
   amountSchema,
   auctionCheckSchema,
   auctionSettingsSchema,
+  formatMoney,
   ownAuctionSchema,
   type OwnAuction,
   type Problem as FieldProblem,
@@ -11,14 +12,7 @@ import { useNavigate } from 'react-router';
 import { z } from 'zod';
 import { request, type Failure } from '../api.js';
 import { Button, Field, Problem, Select, TextArea } from '../components/controls.js';
-import {
-  CURRENCIES,
-  currencyName,
-  formatMoney,
-  moneyToText,
-  suggestIncrease,
-  textToMoney,
-} from '../money.js';
+import { CURRENCIES, currencyName, moneyToText, suggestIncrease, textToMoney } from '../money.js';
 import { fieldToTime, formatSeconds, timeToField, timeZone } from '../time.js';
 import { useForm } from '../useForm.js';
 

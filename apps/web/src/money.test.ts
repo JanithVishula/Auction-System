@@ -1,5 +1,6 @@
+import { formatMoney } from '@auction/contracts';
 import { expect, test } from 'vitest';
-import { formatMoney, moneyToText, suggestIncrease, textToMoney } from './money.js';
+import { moneyToText, suggestIncrease, textToMoney } from './money.js';
 
 test.each([
   ['5000', 'USD', 500_000],

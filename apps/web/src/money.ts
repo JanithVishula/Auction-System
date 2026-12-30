@@ -1,19 +1,9 @@
-/** Digits after the decimal point: 2 for dollars, 0 for yen. */
-function digitsOf(currency: string): number {
-  const format = new Intl.NumberFormat('en', { style: 'currency', currency });
-  return format.resolvedOptions().maximumFractionDigits ?? 2;
-}
-
-/** 500000 cents becomes "$5,000.00". */
-export function formatMoney(amount: number, currency: string): string {
-  const value = amount / 10 ** digitsOf(currency);
-  return new Intl.NumberFormat('en', { style: 'currency', currency }).format(value);
-}
+import { currencyDigits } from '@auction/contracts';
 
 /** 500000 cents becomes "5000" and 9950 becomes "99.50", ready for a form field. */
 export function moneyToText(amount: number | null, currency: string): string {
   if (amount === null) return '';
-  const digits = digitsOf(currency);
+  const digits = currencyDigits(currency);
   return (amount / 10 ** digits).toFixed(digits).replace(/\.0+$/, '');
 }
 
@@ -22,7 +12,7 @@ export function textToMoney(text: string, currency: string): number | null {
   const clean = text.trim();
   if (clean === '') return null;
   const match = /^(\d+|\d{1,3}(?:,\d{3})+)(?:\.(\d+))?$/.exec(clean);
-  const digits = digitsOf(currency);
+  const digits = currencyDigits(currency);
   const [, whole = '', fraction = ''] = match ?? [];
   if (!match || fraction.length > digits) return NaN;
   // Joined as text, because 1.1 * 100 is not exactly 110 for a computer.

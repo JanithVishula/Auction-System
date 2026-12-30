@@ -52,6 +52,7 @@ export async function request<Data>(
 /** Loads data for a page. `result` is undefined while loading. */
 export function useData<Data>(schema: z.ZodType<Data>, path: string) {
   const [loaded, setLoaded] = useState<{ path: string; result: Result<Data> }>();
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -59,10 +60,12 @@ export function useData<Data>(schema: z.ZodType<Data>, path: string) {
       if (!controller.signal.aborted) setLoaded({ path, result });
     });
     return () => controller.abort();
-  }, [schema, path]);
+  }, [schema, path, round]);
 
   return {
     result: loaded?.path === path ? loaded.result : undefined,
+    /** Loads the data again. The old data stays until the new data arrives. */
+    reload: () => setRound((last) => last + 1),
     replace: (data: Data) => setLoaded({ path, result: { ok: true, data } }),
   };
 }
