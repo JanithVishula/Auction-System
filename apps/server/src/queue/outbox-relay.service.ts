@@ -1,4 +1,3 @@
-import { setTimeout as sleep } from 'node:timers/promises';
 import {
   Inject,
   Injectable,
@@ -11,10 +10,10 @@ import { asc, inArray, isNull } from 'drizzle-orm';
 import type { Config } from '../config.js';
 import { outboxEvents } from '../database/schema.js';
 import type { Database } from '../infrastructure/database.js';
+import { EverySecond } from '../infrastructure/every-second.js';
 import { CONFIG, DATABASE } from '../infrastructure/tokens.js';
 import { closeQueue, queueConnection, type QueueName } from './queues.js';
 
-const INTERVAL_MS = 1000;
 const BATCH_SIZE = 100;
 
 const HOUR = 60 * 60;
@@ -23,10 +22,10 @@ const DAY = 24 * HOUR;
 /** Copies saved jobs from PostgreSQL to Redis once a second. */
 @Injectable()
 export class OutboxRelayService implements OnApplicationBootstrap, OnApplicationShutdown {
-  private readonly logger = new Logger('Outbox');
-  private readonly stopping = new AbortController();
+  private readonly loop = new EverySecond('Copying jobs', new Logger('Outbox'), () =>
+    this.copyJobs(),
+  );
   private readonly queues: Record<QueueName, Queue>;
-  private failing = false;
 
   constructor(
     @Inject(CONFIG) config: Config,
@@ -36,11 +35,12 @@ export class OutboxRelayService implements OnApplicationBootstrap, OnApplication
   }
 
   onApplicationBootstrap(): void {
-    void this.run();
+    this.loop.start();
   }
 
   async onApplicationShutdown(): Promise<void> {
-    this.stopping.abort();
+    // Not awaited, because a round could wait for as long as Redis is down.
+    void this.loop.stop();
     await Promise.all(Object.values(this.queues).map(closeQueue));
   }
 
@@ -61,31 +61,15 @@ export class OutboxRelayService implements OnApplicationBootstrap, OnApplication
     return queue;
   }
 
-  private async run(): Promise<void> {
-    const { signal } = this.stopping;
-    while (!signal.aborted) {
-      try {
-        const copied = await this.copyJobs();
-        if (this.failing) this.logger.log('Copying jobs again');
-        this.failing = false;
-        if (copied === BATCH_SIZE) continue;
-      } catch (error) {
-        if (signal.aborted) return;
-        if (!this.failing) this.logger.warn(`Cannot copy jobs, retrying: ${reason(error)}`);
-        this.failing = true;
-      }
-      await sleep(INTERVAL_MS, undefined, { signal }).catch(() => undefined);
-    }
-  }
-
-  private async copyJobs(): Promise<number> {
+  /** Returns whether more jobs may be waiting. */
+  private async copyJobs(): Promise<boolean> {
     const events = await this.database
       .select()
       .from(outboxEvents)
       .where(isNull(outboxEvents.sentAt))
       .orderBy(asc(outboxEvents.createdAt))
       .limit(BATCH_SIZE);
-    if (events.length === 0) return 0;
+    if (events.length === 0) return false;
 
     // A crash before the update below copies these again. BullMQ ignores a job ID it
     // already holds, so each job still runs once.
@@ -97,12 +81,6 @@ export class OutboxRelayService implements OnApplicationBootstrap, OnApplication
       .update(outboxEvents)
       .set({ sentAt: new Date() })
       .where(inArray(outboxEvents.id, ids));
-    return events.length;
+    return events.length === BATCH_SIZE;
   }
-}
-
-/** Drizzle's own message includes the query values, which must stay out of the logs. */
-function reason(error: unknown): string {
-  const cause = error instanceof Error && error.cause ? error.cause : error;
-  return cause instanceof Error ? cause.message || cause.name : 'unknown error';
 }
