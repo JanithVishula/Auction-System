@@ -11,12 +11,14 @@ import type {
 import { englishTemplate } from '@auction/engine';
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq } from 'drizzle-orm';
+import type { Config } from '../config.js';
 import { currentTime } from '../database/current-time.js';
 import { recordEvent, type Transaction } from '../database/record-event.js';
 import { auctions, items } from '../database/schema.js';
 import { ApiError } from '../http/api-error.js';
 import type { Database } from '../infrastructure/database.js';
-import { DATABASE } from '../infrastructure/tokens.js';
+import { CONFIG, DATABASE } from '../infrastructure/tokens.js';
+import { emailCancelled } from '../notifications/auction-emails.js';
 import { checkAuction } from './check-auction.js';
 import {
   loadPhotos,
@@ -34,7 +36,10 @@ const toDate = (time: string | null | undefined) =>
 
 @Injectable()
 export class AuctionsService {
-  constructor(@Inject(DATABASE) private readonly database: Database) {}
+  constructor(
+    @Inject(DATABASE) private readonly database: Database,
+    @Inject(CONFIG) private readonly config: Config,
+  ) {}
 
   create(organiserId: string, { title }: CreateAuction): Promise<OwnAuction> {
     return this.database.transaction(async (tx) => {
@@ -137,7 +142,8 @@ export class AuctionsService {
   }
 
   cancel(organiserId: string, id: string, { reason }: CancelAuction): Promise<OwnAuction> {
-    return this.change(organiserId, id, async (tx, { auction: { status, endAt } }, now) => {
+    return this.change(organiserId, id, async (tx, { auction, item }, now) => {
+      const { status, endAt } = auction;
       // The highest bidder has won by then, even if the clock runs late.
       if ((status === 'scheduled' || status === 'open') && endAt !== null && endAt <= now) {
         throw conflict('CANNOT_CANCEL', 'An auction cannot be cancelled after it ends', status);
@@ -147,6 +153,7 @@ export class AuctionsService {
       }
       await saveAuction(tx, id, { status: 'cancelled', cancelReason: reason, updatedAt: now });
       await recordEvent(tx, id, organiserId, now, 'cancelled', { reason, previousStatus: status });
+      await emailCancelled(tx, { id, title: item.title, website: this.config.WEB_URL });
     });
   }
 

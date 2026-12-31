@@ -212,14 +212,30 @@ test('join an auction, bid and buy', async ({ page, browser }) => {
     await button(bidder, 'Buy now for $8,000.00').click();
     await button(bidder, 'Confirm and buy').click();
     await expect(bidder.getByRole('heading', { name: 'Bidding has ended' })).toBeFocused();
-    await expect(bidder.getByText('You made the highest bid.')).toBeVisible();
+    // Closed by the worker a moment later, without reloading the page.
+    await expect(bidder.getByText('You won. You pay $8,000.00.')).toBeVisible();
+    await expect(bidder.getByRole('link', { name: email })).toBeVisible();
     await expect(bids).toHaveCount(2);
     await checkPage(bidder);
 
-    // Others see a number, never a name.
-    await page.reload();
-    await expect(page.getByText('Bidder 1')).toHaveCount(2);
-    expect(await page.content()).not.toContain('Ben Silva');
+    // The emails lead to the auction.
+    expect(await linkFrom(bidderEmail, `You won: ${title}`)).toContain(pathname);
+    await page.goto(await linkFrom(email, `Sold: ${title}`));
+    await expect(page.getByText('Sold to Bidder 1 for $8,000.00.')).toBeVisible();
+    await expect(page.getByRole('link', { name: bidderEmail })).toBeVisible();
+    await page.goto(pathname.replace('/auctions', '/my-auctions'));
+    await expect(page.getByText('Sold to Bidder 1 for $8,000.00.')).toBeVisible();
+    await checkPage(page);
+
+    // Others see a number, never a name or an email address.
+    const visitor = await (await browser.newContext()).newPage();
+    await visitor.goto(pathname);
+    await expect(visitor.getByText('Sold for $8,000.00.')).toBeVisible();
+    await expect(visitor.getByText('Bidder 1')).toHaveCount(2);
+    const everything = await visitor.content();
+    for (const secret of ['Ben Silva', bidderEmail, email]) {
+      expect(everything).not.toContain(secret);
+    }
   } finally {
     await deleteEmailsTo(bidderEmail);
   }

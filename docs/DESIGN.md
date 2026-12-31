@@ -380,6 +380,8 @@ Once a second, the `clock` module in the worker looks for auctions whose start o
 3. saves the results, audit event and outbox rows in the same transaction;
 4. sends a live update after the commit.
 
+The outbox rows are the emails: one for the organiser and one for each bidder. Cancelling saves an email for everyone who joined in the same way. An email contains the auction's title, the price and a link, but no other text written by users.
+
 The step can safely run twice, because a finished auction no longer matches the search. After a restart, overdue auctions are found on the first check (NFR-REL-05). A bid is also checked against the end time directly, so a slow check never lets in a late bid (NFR-REL-04).
 
 The clock needs only PostgreSQL, so auctions also open and close while Redis is down. An auction that cannot be processed is reported once and does not hold up the others.
@@ -484,7 +486,7 @@ Errors share one format. The website uses `code` and `data` to show a specific m
 
 **Limit of sealed bidding.** The platform never shows sealed amounts before closing. Someone with direct access to the database could still read them. Preventing that would need encryption with a key held outside the platform, which is not planned.
 
-**Contact details.** The winner's and organiser's email addresses are shown to each other only after completion, with a notice before publishing or bidding (FR-RES-06).
+**Contact details.** The winner's and organiser's email addresses are shown to each other only after completion, with a notice before publishing or bidding (FR-RES-06). They appear only on the website, after signing in, and never in an email.
 
 ## 9. AI assistance (R3)
 

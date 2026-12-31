@@ -1,18 +1,29 @@
+import { randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import { asc, eq } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { auctions, auditEvents, participants, results } from '../database/schema.js';
-import { REDIS } from '../infrastructure/tokens.js';
+import type { Config } from '../config.js';
+import { auctions, auditEvents, outboxEvents, participants, results } from '../database/schema.js';
+import { CONFIG, REDIS } from '../infrastructure/tokens.js';
 import { carSales } from '../testing/car-sale.js';
+import { deleteEmailsTo, emailsTo } from '../testing/mailpit.js';
 import { failure, startTestApi, type TestApi } from '../testing/test-api.js';
 import { WorkerModule } from '../worker.module.js';
 import { ClockService } from './clock.service.js';
+
+// New addresses each time, because one test really sends emails.
+const people = ['ann', 'ben', 'cat'].map((name) => `${name}-${randomUUID()}@example.com`) as [
+  string,
+  string,
+  string,
+];
 
 let api: TestApi;
 let database: TestApi['database'];
 let sales: ReturnType<typeof carSales>;
 let clock: ClockService;
+let config: Config;
 let ann: string;
 let ben: string;
 let cat: string;
@@ -20,20 +31,26 @@ let cat: string;
 beforeAll(async () => {
   api = await startTestApi();
   ({ database } = api);
+  const [first, second, third] = people;
   [ann, ben, cat] = await Promise.all([
-    api.signedIn('ann@example.com'),
-    api.signedIn('ben@example.com'),
-    api.signedIn('cat@example.com'),
+    api.signedIn(first),
+    api.signedIn(second),
+    api.signedIn(third),
   ]);
   sales = carSales(api, ann);
   // Not started, so that each test decides when it runs.
-  clock = new ClockService(database);
+  config = api.app.get<Config>(CONFIG);
+  clock = new ClockService(database, config);
   vi.spyOn(clock['logger'], 'log').mockReturnValue();
   vi.spyOn(clock['logger'], 'warn').mockReturnValue();
 });
-afterAll(() => api.close());
+afterAll(async () => {
+  await Promise.all(people.map(deleteEmailsTo));
+  await api.close();
+});
 beforeEach(async () => {
   await api.clearAuctions();
+  await database.delete(outboxEvents);
   await api.app.get<Redis>(REDIS).flushdb();
 });
 
@@ -133,7 +150,7 @@ describe('closing', () => {
     const id = await withBids();
     await sales.moveTimes(id, -60, -0.01);
     const clocks = Array.from({ length: 4 }, () => {
-      const other = new ClockService(database);
+      const other = new ClockService(database, config);
       vi.spyOn(other['logger'], 'log').mockReturnValue();
       return other;
     });
@@ -209,7 +226,7 @@ describe('closing', () => {
   });
 });
 
-it('runs by itself in the worker', async () => {
+it('runs by itself in the worker, and the emails arrive', async () => {
   const id = await withBids();
   const worker = await NestFactory.createApplicationContext(WorkerModule, { logger: ['error'] });
   try {
@@ -222,6 +239,17 @@ it('runs by itself in the worker', async () => {
       interval: 100,
     });
     expect(await outcomes()).toHaveLength(2);
+    await vi.waitFor(
+      async () => {
+        const inboxes = await Promise.all(people.map(emailsTo));
+        expect(inboxes.map((inbox) => inbox.map(({ subject }) => subject))).toEqual([
+          ['Sold: Toyota Corolla'],
+          ['Auction ended: Toyota Corolla'],
+          ['You won: Toyota Corolla'],
+        ]);
+      },
+      { timeout: 10_000, interval: 200 },
+    );
   } finally {
     await worker.close();
   }

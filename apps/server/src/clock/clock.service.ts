@@ -1,4 +1,4 @@
-import { closeAuction, ruleSetSchema, type Result } from '@auction/engine';
+import { closeAuction, ruleSetSchema, type Result, type RuleSet } from '@auction/engine';
 import {
   Inject,
   Injectable,
@@ -7,12 +7,14 @@ import {
   type OnApplicationBootstrap,
 } from '@nestjs/common';
 import { and, asc, eq, inArray, lte, or } from 'drizzle-orm';
+import type { Config } from '../config.js';
 import { currentTime } from '../database/current-time.js';
 import { recordEvent, type Transaction } from '../database/record-event.js';
 import { auctions, bids, items, results } from '../database/schema.js';
 import type { Database } from '../infrastructure/database.js';
 import { EverySecond, reasonFor } from '../infrastructure/every-second.js';
-import { DATABASE } from '../infrastructure/tokens.js';
+import { CONFIG, DATABASE } from '../infrastructure/tokens.js';
+import { emailResults } from '../notifications/auction-emails.js';
 
 const BATCH_SIZE = 100;
 const LATE_MS = 10_000;
@@ -28,7 +30,10 @@ export class ClockService implements OnApplicationBootstrap, BeforeApplicationSh
   /** Auctions that could not be moved on, so that each is reported once. */
   private readonly stuck = new Set<string>();
 
-  constructor(@Inject(DATABASE) private readonly database: Database) {}
+  constructor(
+    @Inject(DATABASE) private readonly database: Database,
+    @Inject(CONFIG) private readonly config: Pick<Config, 'WEB_URL'>,
+  ) {}
 
   onApplicationBootstrap(): void {
     this.loop.start();
@@ -85,12 +90,23 @@ export class ClockService implements OnApplicationBootstrap, BeforeApplicationSh
     }
     if (auction.endAt > now) return;
 
-    const found = await saveResults(tx, id, auction.rules, now);
+    const [item] = await tx.select().from(items).where(eq(items.auctionId, id));
+    if (!item) throw new Error('The auction has no item');
+    const rules = ruleSetSchema.parse(auction.rules);
+    const found = await saveResults(tx, id, item.id, rules, now);
     await tx
       .update(auctions)
       .set({ status: 'completed', updatedAt: now })
       .where(eq(auctions.id, id));
     await recordEvent(tx, id, null, now, 'completed', { endAt: auction.endAt, results: found });
+    const about = {
+      id,
+      title: item.title,
+      website: this.config.WEB_URL,
+      organiserId: auction.organiserId,
+      currency: rules.currency.code,
+    };
+    await emailResults(tx, about, found);
 
     const late = now.getTime() - auction.endAt.getTime();
     if (late > LATE_MS) this.logger.warn(`Closed ${id} ${Math.round(late / 1000)} seconds late`);
@@ -102,25 +118,21 @@ export class ClockService implements OnApplicationBootstrap, BeforeApplicationSh
 async function saveResults(
   tx: Transaction,
   auctionId: string,
-  rules: unknown,
+  itemId: string,
+  rules: RuleSet,
   now: Date,
 ): Promise<Result[]> {
-  const [item] = await tx
-    .select({ id: items.id })
-    .from(items)
-    .where(eq(items.auctionId, auctionId));
-  if (!item) throw new Error('The auction has no item');
   const placed = await tx
     .select({ participantId: bids.participantId, amount: bids.amount })
     .from(bids)
     .where(eq(bids.auctionId, auctionId))
     .orderBy(asc(bids.seq));
 
-  const found = closeAuction(ruleSetSchema.parse(rules), placed);
+  const found = closeAuction(rules, placed);
   if (found.length > 0) {
     await tx.insert(results).values(
       found.map((result) => ({
-        itemId: item.id,
+        itemId,
         participantId: result.participantId,
         outcome: result.outcome,
         price: result.outcome === 'won' ? result.price : null,

@@ -1,5 +1,6 @@
 import {
   placeBidSchema,
+  type AuctionResults,
   type Bid,
   type BidHistory,
   type Participation,
@@ -24,11 +25,15 @@ import {
 } from '../auth/signed-in.guard.js';
 import { IdPipe, InputPipe } from '../http/pipes.js';
 import { BiddingService } from './bidding.service.js';
+import { ResultsService } from './results.service.js';
 
 @Controller('auctions/:id')
 @UseGuards(SignedInGuard)
 export class BiddingController {
-  constructor(@Inject(BiddingService) private readonly bidding: BiddingService) {}
+  constructor(
+    @Inject(BiddingService) private readonly bidding: BiddingService,
+    @Inject(ResultsService) private readonly results: ResultsService,
+  ) {}
 
   @Get('participation')
   participation(
@@ -52,6 +57,14 @@ export class BiddingController {
     @Body(new InputPipe(placeBidSchema)) body: PlaceBid,
   ): Promise<Bid> {
     return this.bidding.placeBid(user.id, id, body);
+  }
+
+  @Get('results')
+  getResults(
+    @CurrentUser() user: User,
+    @Param('id', new IdPipe()) id: string,
+  ): Promise<AuctionResults> {
+    return this.results.get(user.id, id);
   }
 }
 

@@ -192,7 +192,7 @@ async function apply(
 }
 
 /** Drafts do not exist for anyone here, not even for their organiser. */
-async function findPublished(
+export async function findPublished(
   database: Pick<Database, 'select'>,
   auctionId: string,
 ): Promise<Published> {
@@ -205,7 +205,7 @@ async function findPublished(
   return found;
 }
 
-async function findParticipant(
+export async function findParticipant(
   database: Pick<Database, 'select'>,
   userId: string,
   { id }: AuctionRow,
@@ -217,7 +217,7 @@ async function findParticipant(
   return participant;
 }
 
-const aliasOf = (number: number) => `Bidder ${number}`;
+export const aliasOf = (number: number) => `Bidder ${number}`;
 
 const toParticipation = (
   { organiserId }: AuctionRow,

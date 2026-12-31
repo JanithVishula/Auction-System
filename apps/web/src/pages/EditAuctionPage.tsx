@@ -2,6 +2,7 @@ import { formatMoney, ownAuctionSchema, phaseOf, toPublicAuction } from '@auctio
 import { useParams } from 'react-router';
 import { useData } from '../api.js';
 import { AuctionForm } from '../auctions/AuctionForm.js';
+import { AuctionResult } from '../auctions/AuctionResult.js';
 import { AuctionView } from '../auctions/AuctionView.js';
 import { CancelForm } from '../auctions/CancelForm.js';
 import { PhotosEditor } from '../auctions/PhotosEditor.js';
@@ -50,6 +51,9 @@ export function EditAuctionPage() {
         </>
       ) : (
         <>
+          {phase === 'ended' && (
+            <AuctionResult id={id} currency={auction.rules.currency.code} isOrganiser />
+          )}
           {reserve !== null && (
             <p>
               Your secret reserve price is{' '}

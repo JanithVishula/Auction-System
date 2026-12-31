@@ -7,3 +7,4 @@ export * from './health.js';
 export * from './money.js';
 export * from './photo.js';
 export * from './public-auction.js';
+export * from './results.js';

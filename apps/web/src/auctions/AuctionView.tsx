@@ -53,7 +53,7 @@ export function AuctionView({ auction, children }: AuctionViewProps) {
             {auction.currentPrice === null ? 'Start price' : 'Highest bid'} <strong>{price}</strong>
             {auction.currentPrice !== null &&
               auction.hasReserve &&
-              (auction.reserveMet ? ' (reserve price met)' : ' (reserve price not met yet)')}
+              ` (reserve price ${auction.reserveMet ? '' : 'not '}met)`}
           </p>
           {auction.cancelReason && (
             <p className="wrap-anywhere whitespace-pre-line">Reason: {auction.cancelReason}</p>

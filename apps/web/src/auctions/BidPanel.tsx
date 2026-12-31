@@ -17,6 +17,7 @@ import { Button, ButtonLink, Field, Problem, TextLink } from '../components/cont
 import { ResendConfirmation } from '../components/ResendConfirmation.js';
 import { moneyToText, textToMoney } from '../money.js';
 import { useForm } from '../useForm.js';
+import { AuctionResult } from './AuctionResult.js';
 
 interface PanelProps {
   auction: PublicAuction;
@@ -47,7 +48,9 @@ export function BidPanel(props: PanelProps) {
       </h2>
       {user ? (
         <Member {...props} email={user.email} emailVerified={user.emailVerified} />
-      ) : over ? null : (
+      ) : over ? (
+        <p>{publicResult(props.auction)}</p>
+      ) : (
         <>
           <p>Sign in to take part in this auction.</p>
           <ButtonLink to="/sign-in" state={{ from: pathname }}>
@@ -57,6 +60,13 @@ export function BidPanel(props: PanelProps) {
       )}
     </section>
   );
+}
+
+/** What anyone may know about how it ended. */
+function publicResult({ currentPrice, reserveMet, currency }: PublicAuction): string {
+  if (currentPrice === null) return 'Nobody bid.';
+  if (!reserveMet) return 'Not sold, because no bid reached the secret reserve price.';
+  return `Sold for ${formatMoney(currentPrice, currency)}.`;
 }
 
 function Member({
@@ -81,7 +91,13 @@ function Member({
   if (!result.ok) return <Problem>{result.message}</Problem>;
   const { isOrganiser, alias } = result.data;
 
+  const over = auction.phase === 'ended';
+  const outcome = (
+    <AuctionResult id={auction.id} currency={auction.currency} isOrganiser={isOrganiser} />
+  );
+
   if (isOrganiser) {
+    if (over) return outcome;
     return (
       <p>
         This is your auction, so you cannot bid.{' '}
@@ -102,7 +118,7 @@ function Member({
   }
 
   if (alias === null) {
-    if (auction.phase === 'ended') return <p>You did not take part.</p>;
+    if (over) return <p>{publicResult(auction)}</p>;
     if (!emailVerified) {
       return (
         <>
@@ -132,10 +148,10 @@ function Member({
       <p ref={status} tabIndex={-1}>
         You are <strong>{alias}</strong>.{' '}
         {auction.phase === 'scheduled' && 'You can bid here once bidding opens.'}
-        {leading &&
-          (auction.phase === 'ended' ? 'You made the highest bid.' : 'You have the highest bid.')}
+        {leading && !over && 'You have the highest bid.'}
       </p>
       {auction.phase === 'open' && <BidForm {...props} />}
+      {over && outcome}
     </>
   );
 }
