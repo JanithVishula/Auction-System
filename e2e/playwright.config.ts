@@ -23,6 +23,8 @@ const server = { cwd, env, reuseExistingServer: false };
 export default defineConfig({
   testDir: '.',
   outputDir: '../test-results',
+  // Some tests follow a whole auction, from draft to result.
+  timeout: 90_000,
   forbidOnly: Boolean(process.env.CI),
   reporter: 'list',
   use: {
